@@ -23,9 +23,10 @@ const identifySchema={
   required:['name','english_name','description','category','min_age','max_age','skills','play_idea','zh_prompts','en_prompts','pairings','safety_note','age_plans','confidence','needs_clarification']
 }
 
-function outputText(result:any){
-  if(result.output_text)return result.output_text
-  return (result.output||[]).flatMap((x:any)=>x.content||[]).filter((x:any)=>x.type==='output_text').map((x:any)=>x.text).join('')
+function toBase64(bytes:Uint8Array){
+  let binary=''
+  for(let i=0;i<bytes.length;i+=32768)binary+=String.fromCharCode(...bytes.subarray(i,i+32768))
+  return btoa(binary)
 }
 
 Deno.serve(async req=>{
@@ -48,29 +49,32 @@ Deno.serve(async req=>{
     if(action==='identify'&&!['owner','admin'].includes(member.role))return json({error:'只有管理員可以辨識並修改資料'},403)
 
     let instructions=''
-    let content:any[]=[]
+    let parts:any[]=[]
     let schema:any
-    let schemaName=''
     if(action==='identify'){
       if(!body.photoPath?.startsWith(`${householdId}/`))return json({error:'照片路徑不正確'},400)
       const {data:signed,error:signedError}=await admin.storage.from('toy-photos').createSignedUrl(body.photoPath,120)
       if(signedError||!signed?.signedUrl)throw signedError||new Error('無法讀取照片')
+      const photoResponse=await fetch(signed.signedUrl)
+      if(!photoResponse.ok)throw new Error('無法下載照片')
+      const photoBytes=new Uint8Array(await photoResponse.arrayBuffer())
       instructions=`你是謹慎的幼兒玩具資料整理助手。辨識照片中的主要玩具、童書或育兒用品，使用繁體中文。寶寶目前 ${Number(ageMonths)||16} 個月。若無法確認品牌或型號，使用一般品名，絕不可猜測品牌。提供適齡玩法與正確、簡短、自然、可直接對孩子說的中英文句子；中英文陣列須逐項對應，各 10 句。英文難度需適合家長對 ${Number(ageMonths)||16} 個月幼兒說。安全提醒必須保守，並提醒依產品標示及成人陪同。age_plans 依序對應 6–11、12–17、18–35、36–72 個月。description 與 play_idea 都要精簡。照片證據不足時在 needs_clarification 說明要使用者確認什麼。`
-      content=[{type:'input_text',text:'請分析這張照片並建立可供家長確認的資料草稿。'},{type:'input_image',image_url:signed.signedUrl,detail:'high'}]
-      schema=identifySchema;schemaName='toy_identification'
+      parts=[{text:'請分析這張照片並建立可供家長確認的資料草稿。'},{inlineData:{mimeType:photoResponse.headers.get('content-type')||'image/jpeg',data:toBase64(photoBytes)}}]
+      schema=identifySchema
     }else if(action==='prompts'){
       const toy=body.toy||{}
       instructions=`你是親子共玩語言助手。寶寶目前 ${Number(ageMonths)||16} 個月。針對指定玩具產生剛好 10 組全新的中英文陪玩短句。兩個陣列必須逐項互為自然對應翻譯。句子要短、口語、正向，適合家長直接說；包含描述動作、選擇、輪流、空間或感官詞彙，但不測驗、不施壓，也不提出不符合月齡或不安全的玩法。使用繁體中文。`
-      content=[{type:'input_text',text:`玩具資料：${JSON.stringify(toy)}`}]
-      schema=promptSchema;schemaName='age_play_prompts'
+      parts=[{text:`玩具資料：${JSON.stringify(toy)}`}]
+      schema=promptSchema
     }else return json({error:'未知的 AI 動作'},400)
 
-    const apiKey=Deno.env.get('OPENAI_API_KEY')
-    if(!apiKey)return json({error:'AI 尚未完成啟用，請管理員設定 OpenAI 金鑰'},503)
-    const response=await fetch('https://api.openai.com/v1/responses',{method:'POST',headers:{Authorization:`Bearer ${apiKey}`,'Content-Type':'application/json'},body:JSON.stringify({model:Deno.env.get('OPENAI_MODEL')||'gpt-4.1-mini',instructions,input:[{role:'user',content}],text:{format:{type:'json_schema',name:schemaName,strict:true,schema}}})})
+    const apiKey=Deno.env.get('GEMINI_API_KEY')
+    if(!apiKey)return json({error:'免費 AI 尚未完成啟用，請管理員設定 Gemini 金鑰'},503)
+    const model=Deno.env.get('GEMINI_MODEL')||'gemini-3.5-flash'
+    const response=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,{method:'POST',headers:{'x-goog-api-key':apiKey,'Content-Type':'application/json'},body:JSON.stringify({systemInstruction:{parts:[{text:instructions}]},contents:[{role:'user',parts}],generationConfig:{responseMimeType:'application/json',responseJsonSchema:schema,temperature:.3}})})
     const result=await response.json()
     if(!response.ok){console.error(result);return json({error:'AI 暫時無法完成，請稍後再試'},502)}
-    const text=outputText(result)
+    const text=(result.candidates?.[0]?.content?.parts||[]).map((part:any)=>part.text||'').join('')
     if(!text)throw new Error('AI 沒有回傳內容')
     return json(JSON.parse(text))
   }catch(error){console.error(error);return json({error:error instanceof Error?error.message:'服務暫時無法使用'},500)}

@@ -18,14 +18,14 @@
 
 ## 啟用 AI（Supabase Edge Function）
 
-AI 金鑰只設定在 Supabase，不可放進 GitHub 或瀏覽器程式：
+Gemini AI 金鑰只設定在 Supabase，不可放進 GitHub 或瀏覽器程式：
 
 ```sh
-supabase secrets set OPENAI_API_KEY=你的金鑰
+supabase secrets set GEMINI_API_KEY=你的金鑰
 supabase functions deploy ai-toy-assistant
 ```
 
-也可用 `OPENAI_MODEL` secret 指定模型；未設定時使用 `gpt-4.1-mini`。部署後，已登入的家庭成員可產生月齡句子，擁有者與管理員可在照片上傳後取得可編輯的 AI 草稿。
+也可用 `GEMINI_MODEL` secret 指定模型；未設定時使用免費層可用的 `gemini-3.5-flash`。部署後，已登入的家庭成員可產生月齡句子，擁有者與管理員可在照片上傳後取得可編輯的 AI 草稿。Gemini 免費層內容可能用於改善 Google 產品，請避免上傳孩子臉部、姓名或其他個資。
 
 ## 本機預覽
 
