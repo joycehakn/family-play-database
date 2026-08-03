@@ -49,7 +49,7 @@ async function photoStore(mode,id,value){const db=await openPhotoDb();return new
 const getPhoto=id=>photoStore('get',id);
 const savePhoto=(id,blob)=>photoStore('put',id,blob);
 const deletePhoto=id=>photoStore('delete',id);
-async function compressPhoto(file){const bitmap=await createImageBitmap(file);const scale=Math.min(1,1200/Math.max(bitmap.width,bitmap.height));const canvas=document.createElement('canvas');canvas.width=Math.round(bitmap.width*scale);canvas.height=Math.round(bitmap.height*scale);canvas.getContext('2d').drawImage(bitmap,0,0,canvas.width,canvas.height);bitmap.close();return new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',.82))}
+async function compressPhoto(file){const url=URL.createObjectURL(file);const image=await new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>resolve(img);img.onerror=reject;img.src=url});const scale=Math.min(1,1200/Math.max(image.naturalWidth,image.naturalHeight));const canvas=document.createElement('canvas');canvas.width=Math.round(image.naturalWidth*scale);canvas.height=Math.round(image.naturalHeight*scale);canvas.getContext('2d').drawImage(image,0,0,canvas.width,canvas.height);URL.revokeObjectURL(url);return new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',.82))}
 
 function renderAge(){ $('ageLabel').textContent=`${state.age} 個月`; $('ageRange').value=state.age; $('ageOutput').textContent=`${state.age} 個月`; }
 function getAvailable(){return items.filter(ageFit)}
