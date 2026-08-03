@@ -25,7 +25,7 @@ supabase secrets set GEMINI_API_KEY=你的金鑰
 supabase functions deploy ai-toy-assistant
 ```
 
-也可用 `GEMINI_MODEL` secret 指定模型；未設定時使用免費層可用的 `gemini-3.5-flash`。部署後，已登入的家庭成員可產生月齡句子，擁有者與管理員可在照片上傳後取得可編輯的 AI 草稿。Gemini 免費層內容可能用於改善 Google 產品，請避免上傳孩子臉部、姓名或其他個資。
+也可用 `GEMINI_MODEL` secret 指定模型；未設定時優先使用免費層的 `gemini-3.5-flash`，高需求或達速率限制時自動改用 `gemini-2.5-flash-lite-preview-09-2025`。部署後，已登入的家庭成員可產生月齡句子，擁有者與管理員可在照片上傳後取得可編輯的 AI 草稿。Gemini 免費層內容可能用於改善 Google 產品，請避免上傳孩子臉部、姓名或其他個資。
 
 ## 本機預覽
 

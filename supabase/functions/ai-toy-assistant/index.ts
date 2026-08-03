@@ -70,10 +70,22 @@ Deno.serve(async req=>{
 
     const apiKey=Deno.env.get('GEMINI_API_KEY')
     if(!apiKey)return json({error:'免費 AI 尚未完成啟用，請管理員設定 Gemini 金鑰'},503)
-    const model=Deno.env.get('GEMINI_MODEL')||'gemini-3.5-flash'
-    const response=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,{method:'POST',headers:{'x-goog-api-key':apiKey,'Content-Type':'application/json'},body:JSON.stringify({systemInstruction:{parts:[{text:instructions}]},contents:[{role:'user',parts}],generationConfig:{responseMimeType:'application/json',responseJsonSchema:schema,temperature:.3}})})
-    const result=await response.json()
-    if(!response.ok){console.error(result);return json({error:'AI 暫時無法完成，請稍後再試'},502)}
+    const configuredModel=Deno.env.get('GEMINI_MODEL')
+    const models=configuredModel?[configuredModel]:['gemini-3.5-flash','gemini-2.5-flash-lite-preview-09-2025']
+    const requestBody=JSON.stringify({systemInstruction:{parts:[{text:instructions}]},contents:[{role:'user',parts}],generationConfig:{responseMimeType:'application/json',responseJsonSchema:schema,temperature:.3}})
+    let response:Response|undefined
+    let result:any
+    for(const model of models){
+      response=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,{method:'POST',headers:{'x-goog-api-key':apiKey,'Content-Type':'application/json'},body:requestBody})
+      result=await response.json()
+      if(response.ok)break
+      console.error({model,status:response.status,error:result?.error})
+      if(![429,503].includes(response.status))break
+    }
+    if(!response?.ok){
+      const busy=[429,503].includes(response?.status||0)
+      return json({error:busy?'免費 AI 目前使用人數較多，請稍後再試。':`Gemini 無法完成：${result?.error?.message||'請稍後再試'}`})
+    }
     const text=(result.candidates?.[0]?.content?.parts||[]).map((part:any)=>part.text||'').join('')
     if(!text)throw new Error('AI 沒有回傳內容')
     return json(JSON.parse(text))
