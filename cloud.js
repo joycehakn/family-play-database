@@ -5,8 +5,8 @@ const starterItems=items.map(item=>({...item,agePlans:agePlayPlans[item.id]}));
 let cloud={session:null,household:null,role:null,members:[]};
 const esc=value=>String(value??'').replace(/[&<>'"]/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[char]));
 const split=value=>String(value||'').split(/[,，\n]/).map(x=>x.trim()).filter(Boolean);
-const toApp=row=>({id:row.id,name:row.name,en:row.english_name,category:row.category,age:[row.min_age,row.max_age],skills:row.skills||[],play:row.play_idea,zh:row.zh_prompts||[],eng:row.en_prompts||[],pair:row.pairings||[],safety:row.safety_note,agePlans:row.age_plans||[],photoPath:row.photo_path,type:row.item_type||(row.category==='書本'?'book':'toy'),book:row.book_details||{},relatedBookIds:row.book_details?.relatedBookIds||[],cloud:true,slug:row.slug});
-const toRow=(item,householdId,userId)=>({household_id:householdId,slug:item.slug||item.id,name:item.name,english_name:item.en||'',category:item.category||'其他',min_age:item.age?.[0]||6,max_age:item.age?.[1]||72,skills:item.skills||[],play_idea:item.play||'',zh_prompts:item.zh||[],en_prompts:item.eng||[],pairings:item.pair||[],safety_note:item.safety||'',age_plans:item.agePlans||agePlayPlans[item.id]||[],item_type:item.type||'toy',book_details:{...(item.book||{}),...(item.type!=='book'&&item.relatedBookIds?.length?{relatedBookIds:item.relatedBookIds}:{})},created_by:userId,updated_by:userId});
+const toApp=row=>({id:row.id,name:row.name,en:row.english_name,category:row.category,age:[row.min_age,row.max_age],skills:row.skills||[],play:row.play_idea,zh:row.zh_prompts||[],eng:row.en_prompts||[],pair:row.pairings||[],safety:row.safety_note,agePlans:row.age_plans||[],photoPath:row.photo_path,type:row.item_type||(row.category==='書本'?'book':'toy'),book:row.book_details||{},image:row.book_details?.image||{},imageCandidates:row.book_details?.imageCandidates||[],relatedBookIds:row.book_details?.relatedBookIds||[],cloud:true,slug:row.slug});
+const toRow=(item,householdId,userId)=>({household_id:householdId,slug:item.slug||item.id,name:item.name,english_name:item.en||'',category:item.category||'其他',min_age:item.age?.[0]||6,max_age:item.age?.[1]||72,skills:item.skills||[],play_idea:item.play||'',zh_prompts:item.zh||[],en_prompts:item.eng||[],pairings:item.pair||[],safety_note:item.safety||'',age_plans:item.agePlans||agePlayPlans[item.id]||[],item_type:item.type||'toy',book_details:{...(item.book||{}),image:item.image||{},imageCandidates:item.imageCandidates||[],...(item.type!=='book'&&item.relatedBookIds?.length?{relatedBookIds:item.relatedBookIds}:{})},created_by:userId,updated_by:userId});
 const canEdit=()=>['owner','admin'].includes(cloud.role);
 
 function updateCloudChrome(){
@@ -40,9 +40,9 @@ async function loadHousehold(){
 }
 
 async function syncRecognizedBooks(){
-  const sources=(window.RECOGNIZED_BOOKS||[]).map(recognizedToItem),existingBySlug=new Map(items.map(item=>[item.slug||item.id,item]));
+  const sources=(window.RECOGNIZED_BOOKS||[]).map(recognizedToItem).map(item=>{const image=window.VERIFIED_IMAGE_DATA?.[item.slug]||{};item.image={...emptyImage(),...image};item.imageCandidates=image.remoteUrl?[{...image}]:[];return item}),existingBySlug=new Map(items.map(item=>[item.slug||item.id,item]));
   const inserts=[],updates=[];
-  for(const incoming of sources){const existing=existingBySlug.get(incoming.slug);if(!existing){inserts.push(toRow(incoming,cloud.household.id,cloud.session.user.id));continue}const merged=fillMissing(existing,incoming);if(JSON.stringify(merged)!==JSON.stringify(existing)){const row=toRow(merged,cloud.household.id,cloud.session.user.id);delete row.created_by;updates.push({id:existing.id,row:{...row,updated_at:new Date().toISOString()}})}}
+  for(const incoming of sources){const existing=existingBySlug.get(incoming.slug);if(!existing){inserts.push(toRow(incoming,cloud.household.id,cloud.session.user.id));continue}const merged=fillMissing(existing,incoming),needsImage=!!incoming.image?.remoteUrl&&!existing.book?.image?.remoteUrl;if(JSON.stringify(merged)!==JSON.stringify(existing)||needsImage){if(needsImage){merged.image=incoming.image;merged.imageCandidates=incoming.imageCandidates}const row=toRow(merged,cloud.household.id,cloud.session.user.id);delete row.created_by;updates.push({id:existing.id,row:{...row,updated_at:new Date().toISOString()}})}}
   if(inserts.length){const {error}=await db.from('toys').insert(inserts);if(error)throw error}
   for(const update of updates){const {error}=await db.from('toys').update(update.row).eq('id',update.id);if(error)throw error}
   if(inserts.length||updates.length)localStorage.setItem('fpd-cloud-books-import-version',window.RECOGNIZED_BOOKS_VERSION||'recognized-books-v1');
@@ -52,7 +52,7 @@ async function syncRecognizedBooks(){
 async function loadCloudToys(){
   const {data,error}=await db.from('toys').select('*').eq('household_id',cloud.household.id).is('deleted_at',null).order('created_at');
   if(error)throw error;
-  items=(data||[]).map(toApp);
+  items=(data||[]).map(toApp);migrateImageMetadata();
   agePlayPlans && data?.forEach(row=>{agePlayPlans[row.id]=row.age_plans?.length?row.age_plans:['','','','']});
   localStorage.setItem('fpd-cloud-cache',JSON.stringify(items));
   renderAll();updateCloudChrome();
@@ -127,6 +127,7 @@ window.cloudIdentifyToy=async(id,ageMonths)=>{
 window.cloudGeneratePrompts=async(item,ageMonths)=>invokeToyAI('prompts',{toy:{name:item.name,english_name:item.en,category:item.category,skills:item.skills,play_idea:item.play,safety_note:item.safety},ageMonths});
 window.cloudSavePrompts=async(id,zh,eng)=>{if(!canEdit())return;const {error}=await db.from('toys').update({zh_prompts:zh,en_prompts:eng,updated_by:cloud.session.user.id,updated_at:new Date().toISOString()}).eq('id',id);if(error)throw error;const item=items.find(x=>x.id===id);if(item){item.zh=zh;item.eng=eng}};
 window.cloudRemovePhoto=async id=>{if(!canEdit())throw new Error('read only');const item=items.find(x=>x.id===id);if(item?.photoPath)await db.storage.from('toy-photos').remove([item.photoPath]);await db.from('toys').update({photo_path:null,updated_by:cloud.session.user.id}).eq('id',id);if(item)item.photoPath=null};
+window.cloudSaveImageMetadata=async item=>{if(!canEdit()||!item?.cloud)return;const details={...(item.book||{}),image:item.image||{},imageCandidates:item.imageCandidates||[],...(item.type!=='book'&&item.relatedBookIds?.length?{relatedBookIds:item.relatedBookIds}:{})};const {error}=await db.from('toys').update({book_details:details,updated_by:cloud.session.user.id,updated_at:new Date().toISOString()}).eq('id',item.id);if(error)console.error('image metadata sync failed',error)};
 
 $('cloudButton').addEventListener('click',()=>{renderCloudDialog();$('cloudDialog').showModal()});
 $('addToyButton').addEventListener('click',()=>showToyForm(null));
