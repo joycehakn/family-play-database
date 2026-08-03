@@ -1,0 +1,99 @@
+const SUPABASE_URL='https://ecpqjkyvsgkqwdizqczw.supabase.co';
+const SUPABASE_KEY='sb_publishable_5d3SJuPgXl62axc0uB8I-w_A9b69r3y';
+const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+const starterItems=items.map(item=>({...item,agePlans:agePlayPlans[item.id]}));
+let cloud={session:null,household:null,role:null,members:[]};
+const esc=value=>String(value??'').replace(/[&<>'"]/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[char]));
+const split=value=>String(value||'').split(/[,，\n]/).map(x=>x.trim()).filter(Boolean);
+const toApp=row=>({id:row.id,name:row.name,en:row.english_name,category:row.category,age:[row.min_age,row.max_age],skills:row.skills||[],play:row.play_idea,zh:row.zh_prompts||[],eng:row.en_prompts||[],pair:row.pairings||[],safety:row.safety_note,photoPath:row.photo_path,cloud:true,slug:row.slug});
+const toRow=(item,householdId,userId)=>({household_id:householdId,slug:item.slug||item.id,name:item.name,english_name:item.en||'',category:item.category||'其他',min_age:item.age?.[0]||6,max_age:item.age?.[1]||72,skills:item.skills||[],play_idea:item.play||'',zh_prompts:item.zh||[],en_prompts:item.eng||[],pairings:item.pair||[],safety_note:item.safety||'',age_plans:item.agePlans||agePlayPlans[item.id]||[],created_by:userId,updated_by:userId});
+const canEdit=()=>['owner','admin'].includes(cloud.role);
+
+function updateCloudChrome(){
+  const button=$('cloudButton');
+  button.classList.toggle('online',!!cloud.household);
+  button.textContent=cloud.household?'☁ 已同步':cloud.session?'☁ 設定家庭':'☁ 登入';
+  $('addToyButton').hidden=!canEdit();
+  document.querySelector('footer p').textContent=cloud.household?'小日子遊戲庫 · 已與家庭雲端同步':'小日子遊戲庫 · 未登入時資料與照片留在這台裝置';
+}
+
+async function initializeCloud(){
+  const {data:{session}}=await db.auth.getSession();
+  cloud.session=session;
+  if(session) await loadHousehold();
+  const invite=new URLSearchParams(location.search).get('invite');
+  if(invite&&session) await acceptInvite(invite);
+  db.auth.onAuthStateChange(async(_event,next)=>{cloud.session=next;if(next)await loadHousehold();else{cloud.household=null;cloud.role=null;items=starterItems.map(x=>({...x}));renderAll()}updateCloudChrome()});
+  updateCloudChrome();
+}
+
+async function loadHousehold(){
+  const {data,error}=await db.from('household_members').select('household_id,role,households(id,name)').eq('user_id',cloud.session.user.id).limit(1);
+  if(error)throw error;
+  if(!data?.length){cloud.household=null;cloud.role=null;updateCloudChrome();return}
+  cloud.household=data[0].households;cloud.role=data[0].role;
+  await loadCloudToys();
+}
+
+async function loadCloudToys(){
+  const {data,error}=await db.from('toys').select('*').eq('household_id',cloud.household.id).is('deleted_at',null).order('created_at');
+  if(error)throw error;
+  items=(data||[]).map(toApp);
+  agePlayPlans && data?.forEach(row=>{agePlayPlans[row.id]=row.age_plans?.length?row.age_plans:['','','','']});
+  localStorage.setItem('fpd-cloud-cache',JSON.stringify(items));
+  renderAll();updateCloudChrome();
+}
+
+async function createFamily(name){
+  const {data,error}=await db.rpc('create_household',{household_name:name||'我們家的遊戲庫'});if(error)throw error;
+  cloud.household={id:data,name:name||'我們家的遊戲庫'};cloud.role='owner';
+  const rows=starterItems.map(item=>toRow(item,data,cloud.session.user.id));
+  const {error:seedError}=await db.from('toys').insert(rows);if(seedError)throw seedError;
+  await loadCloudToys();
+}
+
+async function sendMagicLink(email){
+  const {error}=await db.auth.signInWithOtp({email,options:{emailRedirectTo:'https://joycehakn.github.io/family-play-database/'}});if(error)throw error;
+}
+
+async function acceptInvite(token){
+  const {error}=await db.rpc('accept_household_invite',{invite_token:token});if(error){alert('邀請連結無效、已過期，或登入信箱與受邀信箱不同。');return}
+  history.replaceState({},'',location.pathname);await loadHousehold();alert('已加入家庭遊戲庫，資料會自動同步。');
+}
+
+function renderCloudDialog(){
+  const root=$('cloudContent');
+  if(!cloud.session){root.innerHTML=`<button class="detail-close" data-close-cloud>×</button><p class="eyebrow">FAMILY CLOUD</p><h2>登入並同步</h2><p>輸入 Email，我們會寄一封安全登入信。登入後，電腦和手機會看到同一份資料。</p><form id="loginForm"><label>Email</label><input name="email" type="email" required autocomplete="email" placeholder="你的 Email"><button class="primary-button">寄送登入信</button></form><p class="sync-note">不需要密碼。只有受邀的家庭成員能看見私人資料與照片。</p>`;return}
+  if(!cloud.household){root.innerHTML=`<button class="detail-close" data-close-cloud>×</button><p class="eyebrow">FIRST SETUP</p><h2>建立家庭資料庫</h2><p>第一次設定會把目前 13 筆玩具範例複製到你的私人雲端。</p><form id="familyForm"><label>家庭資料庫名稱</label><input name="name" required value="我們家的遊戲庫"><button class="primary-button">建立並開始同步</button></form><div class="cloud-actions"><button class="secondary-button" data-signout>登出</button></div>`;return}
+  root.innerHTML=`<button class="detail-close" data-close-cloud>×</button><p class="eyebrow">SYNCED</p><h2>${esc(cloud.household.name)}</h2><div class="cloud-status">● 已同步 · ${esc(cloud.session.user.email)} · ${cloud.role==='owner'?'擁有者':cloud.role==='admin'?'管理員':'唯讀成員'}</div>${cloud.role==='owner'?`<form id="inviteForm"><h3>邀請家庭成員</h3><label>對方 Email</label><input name="email" type="email" required><label>權限</label><select name="role"><option value="admin">管理員（可增刪修改）</option><option value="viewer">唯讀（只能查看）</option></select><button class="primary-button">產生邀請連結</button></form><div id="inviteResult"></div>`:''}<div class="cloud-actions"><button class="secondary-button" data-refresh-cloud>立即重新同步</button><button class="secondary-button" data-signout>登出</button></div><p class="sync-note">玩具文字與照片存放於私人 Supabase 空間，未登入的人無法讀取。</p>`;
+}
+
+function showToyForm(item){
+  if(!canEdit())return;
+  const isEdit=!!item;
+  $('toyFormContent').innerHTML=`<button class="detail-close" data-close-toy>×</button><p class="eyebrow">${isEdit?'EDIT ITEM':'NEW ITEM'}</p><h2>${isEdit?'修改玩具':'新增玩具或書本'}</h2><form id="toyForm" data-id="${isEdit?item.id:''}"><label>中文名稱</label><input name="name" required value="${esc(item?.name)}"><label>英文名稱</label><input name="en" value="${esc(item?.en)}"><label>分類</label><select name="category">${[...categories.filter(x=>x!=='全部'),'其他'].map(x=>`<option ${item?.category===x?'selected':''}>${x}</option>`).join('')}</select><div class="prompt-pair"><label>最小月齡<input name="minAge" type="number" min="0" max="216" value="${item?.age?.[0]??6}"></label><label>最大月齡<input name="maxAge" type="number" min="0" max="216" value="${item?.age?.[1]??72}"></label></div><label>發展能力（逗號分隔）</label><input name="skills" value="${esc(item?.skills?.join('，'))}"><label>今日玩法</label><textarea name="play" rows="3">${esc(item?.play)}</textarea><label>中文陪玩句（逗號分隔）</label><input name="zh" value="${esc(item?.zh?.join('，'))}"><label>English prompts（逗號分隔）</label><input name="eng" value="${esc(item?.eng?.join('，'))}"><label>搭配玩具（逗號分隔）</label><input name="pair" value="${esc(item?.pair?.join('，'))}"><label>安全提醒</label><textarea name="safety" rows="3">${esc(item?.safety)}</textarea><button class="primary-button">儲存並同步</button>${isEdit?'<button class="danger-button" type="button" data-delete-toy>從資料庫移除</button>':''}</form>`;
+  $('toyDialog').showModal();
+}
+
+async function saveToy(form){
+  const f=new FormData(form),existing=items.find(x=>x.id===form.dataset.id);
+  const item={...existing,name:f.get('name').trim(),en:f.get('en').trim(),category:f.get('category'),age:[Number(f.get('minAge')),Number(f.get('maxAge'))],skills:split(f.get('skills')),play:f.get('play').trim(),zh:split(f.get('zh')),eng:split(f.get('eng')),pair:split(f.get('pair')),safety:f.get('safety').trim(),slug:existing?.slug||`item-${Date.now()}`,agePlans:existing?agePlayPlans[existing.id]:['','','','']};
+  const row=toRow(item,cloud.household.id,cloud.session.user.id);
+  let error;if(existing){delete row.created_by;({error}=await db.from('toys').update({...row,updated_at:new Date().toISOString()}).eq('id',existing.id))}else({error}=await db.from('toys').insert(row));
+  if(error)throw error;await loadCloudToys();$('toyDialog').close();
+}
+
+async function deleteToy(id){if(!confirm('要把這個項目從家庭資料庫移除嗎？'))return;const {error}=await db.from('toys').update({deleted_at:new Date().toISOString(),updated_by:cloud.session.user.id}).eq('id',id);if(error)throw error;await loadCloudToys();$('toyDialog').close();$('detailDialog').close()}
+
+window.cloudPhotoUrl=async item=>{if(!cloud.household||!item.photoPath)return null;const {data}=await db.storage.from('toy-photos').createSignedUrl(item.photoPath,3600);return data?.signedUrl||null};
+window.cloudUploadPhoto=async(id,blob)=>{if(!canEdit())throw new Error('read only');const item=items.find(x=>x.id===id),path=`${cloud.household.id}/${id}/photo.jpg`;const {error}=await db.storage.from('toy-photos').upload(path,blob,{contentType:'image/jpeg',upsert:true});if(error)throw error;const {error:updateError}=await db.from('toys').update({photo_path:path,updated_by:cloud.session.user.id,updated_at:new Date().toISOString()}).eq('id',id);if(updateError)throw updateError;item.photoPath=path};
+window.cloudRemovePhoto=async id=>{if(!canEdit())throw new Error('read only');const item=items.find(x=>x.id===id);if(item?.photoPath)await db.storage.from('toy-photos').remove([item.photoPath]);await db.from('toys').update({photo_path:null,updated_by:cloud.session.user.id}).eq('id',id);if(item)item.photoPath=null};
+
+$('cloudButton').addEventListener('click',()=>{renderCloudDialog();$('cloudDialog').showModal()});
+$('addToyButton').addEventListener('click',()=>showToyForm(null));
+document.addEventListener('click',e=>{if(e.target.closest('[data-close-cloud]'))$('cloudDialog').close();if(e.target.closest('[data-close-toy]'))$('toyDialog').close();if(e.target.closest('[data-refresh-cloud]'))loadCloudToys();if(e.target.closest('[data-signout]'))db.auth.signOut();});
+document.addEventListener('submit',async e=>{try{if(e.target.id==='loginForm'){e.preventDefault();await sendMagicLink(new FormData(e.target).get('email'));e.target.innerHTML='<p class="cloud-status">登入信已寄出，請到信箱點擊連結。</p>'}if(e.target.id==='familyForm'){e.preventDefault();await createFamily(new FormData(e.target).get('name'));renderCloudDialog()}if(e.target.id==='inviteForm'){e.preventDefault();const f=new FormData(e.target),{data,error}=await db.rpc('create_household_invite',{target_household:cloud.household.id,target_email:f.get('email'),target_role:f.get('role')});if(error)throw error;const url=`${location.origin}${location.pathname}?invite=${data}`;$('inviteResult').innerHTML=`<div class="invite-result">把這個連結傳給對方：<br><a href="${url}">${url}</a><button class="secondary-button" type="button" data-copy-invite="${url}">複製連結</button></div>`}if(e.target.id==='toyForm'){e.preventDefault();await saveToy(e.target)}}catch(error){alert(`無法完成：${error.message}`)}});
+document.addEventListener('click',async e=>{const copy=e.target.closest('[data-copy-invite]');if(copy){await navigator.clipboard.writeText(copy.dataset.copyInvite);copy.textContent='已複製'}const del=e.target.closest('[data-delete-toy]');if(del)await deleteToy(del.closest('form').dataset.id)});
+document.addEventListener('click',e=>{const detail=e.target.closest('[data-detail]');if(!detail||!canEdit())return;setTimeout(()=>{const section=$('detailContent').querySelector('.photo-editor');if(section&&!section.querySelector('.toy-admin-actions'))section.insertAdjacentHTML('afterend',`<div class="toy-admin-actions"><button type="button" data-edit-current="${detail.dataset.detail}">修改資料</button></div>`)},0)});
+document.addEventListener('click',e=>{const edit=e.target.closest('[data-edit-current]');if(edit)showToyForm(items.find(x=>x.id===edit.dataset.editCurrent))});
+initializeCloud().catch(error=>{console.error(error);updateCloudChrome()});
