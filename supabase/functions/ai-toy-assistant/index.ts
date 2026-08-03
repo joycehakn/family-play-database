@@ -7,15 +7,15 @@ const cors={
 }
 const json=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:{...cors,'Content-Type':'application/json'}})
 
-const promptSchema={type:'object',additionalProperties:false,properties:{zh_prompts:{type:'array',minItems:10,maxItems:10,items:{type:'string'}},en_prompts:{type:'array',minItems:10,maxItems:10,items:{type:'string'}}},required:['zh_prompts','en_prompts']}
+const promptSchema={type:'object',additionalProperties:false,properties:{zh_prompts:{type:'array',minItems:5,maxItems:5,items:{type:'string'}},en_prompts:{type:'array',minItems:5,maxItems:5,items:{type:'string'}}},required:['zh_prompts','en_prompts']}
 const identifySchema={
   type:'object',additionalProperties:false,
   properties:{
     name:{type:'string'},english_name:{type:'string'},description:{type:'string'},category:{type:'string'},
     min_age:{type:'integer',minimum:0,maximum:216},max_age:{type:'integer',minimum:0,maximum:216},
     skills:{type:'array',items:{type:'string'},maxItems:6},play_idea:{type:'string'},
-    zh_prompts:{type:'array',minItems:10,maxItems:10,items:{type:'string'}},
-    en_prompts:{type:'array',minItems:10,maxItems:10,items:{type:'string'}},
+    zh_prompts:{type:'array',minItems:5,maxItems:5,items:{type:'string'}},
+    en_prompts:{type:'array',minItems:5,maxItems:5,items:{type:'string'}},
     pairings:{type:'array',items:{type:'string'},maxItems:6},safety_note:{type:'string'},
     age_plans:{type:'array',minItems:4,maxItems:4,items:{type:'string'}},
     confidence:{type:'string',enum:['high','medium','low']},needs_clarification:{type:'string'}
@@ -58,12 +58,12 @@ Deno.serve(async req=>{
       const photoResponse=await fetch(signed.signedUrl)
       if(!photoResponse.ok)throw new Error('無法下載照片')
       const photoBytes=new Uint8Array(await photoResponse.arrayBuffer())
-      instructions=`你是謹慎的幼兒玩具資料整理助手。辨識照片中的主要玩具、童書或育兒用品，使用繁體中文。寶寶目前 ${Number(ageMonths)||16} 個月。若無法確認品牌或型號，使用一般品名，絕不可猜測品牌。提供適齡玩法與正確、簡短、自然、可直接對孩子說的中英文句子；中英文陣列須逐項對應，各 10 句。英文難度需適合家長對 ${Number(ageMonths)||16} 個月幼兒說。安全提醒必須保守，並提醒依產品標示及成人陪同。age_plans 依序對應 6–11、12–17、18–35、36–72 個月。description 與 play_idea 都要精簡。照片證據不足時在 needs_clarification 說明要使用者確認什麼。`
+      instructions=`你是謹慎的幼兒玩具資料整理助手。辨識照片中的主要玩具、童書或育兒用品，使用繁體中文。寶寶目前 ${Number(ageMonths)||16} 個月。若無法確認品牌或型號，使用一般品名，絕不可猜測品牌。提供適齡玩法與正確、簡短、自然、可直接對孩子說的中英文句子；中英文陣列須逐項對應，各 5 句。英文難度需適合家長對 ${Number(ageMonths)||16} 個月幼兒說。安全提醒必須保守，並提醒依產品標示及成人陪同。age_plans 依序對應 6–11、12–17、18–35、36–72 個月。description 與 play_idea 都要精簡。照片證據不足時在 needs_clarification 說明要使用者確認什麼。`
       parts=[{text:'請分析這張照片並建立可供家長確認的資料草稿。'},{inlineData:{mimeType:photoResponse.headers.get('content-type')||'image/jpeg',data:toBase64(photoBytes)}}]
       schema=identifySchema
     }else if(action==='prompts'){
       const toy=body.toy||{}
-      instructions=`你是親子共玩語言助手。寶寶目前 ${Number(ageMonths)||16} 個月。針對指定玩具產生剛好 10 組全新的中英文陪玩短句。兩個陣列必須逐項互為自然對應翻譯。句子要短、口語、正向，適合家長直接說；包含描述動作、選擇、輪流、空間或感官詞彙，但不測驗、不施壓，也不提出不符合月齡或不安全的玩法。使用繁體中文。`
+      instructions=`你是親子共玩語言助手。寶寶目前 ${Number(ageMonths)||16} 個月。針對指定玩具產生剛好 5 組全新的中英文陪玩短句。兩個陣列必須逐項互為自然對應翻譯。句子要短、口語、正向，適合家長直接說；包含描述動作、選擇、輪流、空間或感官詞彙，但不測驗、不施壓，也不提出不符合月齡或不安全的玩法。使用繁體中文。`
       parts=[{text:`玩具資料：${JSON.stringify(toy)}`}]
       schema=promptSchema
     }else return json({error:'未知的 AI 動作'},400)
