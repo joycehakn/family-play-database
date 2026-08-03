@@ -56,6 +56,10 @@ async function sendMagicLink(email){
   const {error}=await db.auth.signInWithOtp({email,options:{emailRedirectTo:'https://joycehakn.github.io/family-play-database/'}});if(error)throw error;
 }
 
+async function signInWithGoogle(){
+  const {error}=await db.auth.signInWithOAuth({provider:'google',options:{redirectTo:'https://joycehakn.github.io/family-play-database/'}});if(error)throw error;
+}
+
 async function acceptInvite(token){
   const {error}=await db.rpc('accept_household_invite',{invite_token:token});if(error){alert('邀請連結無效、已過期，或登入信箱與受邀信箱不同。');return}
   history.replaceState({},'',location.pathname);await loadHousehold();alert('已加入家庭遊戲庫，資料會自動同步。');
@@ -63,7 +67,7 @@ async function acceptInvite(token){
 
 function renderCloudDialog(){
   const root=$('cloudContent');
-  if(!cloud.session){root.innerHTML=`<button class="detail-close" data-close-cloud>×</button><p class="eyebrow">FAMILY CLOUD</p><h2>登入並同步</h2><p>輸入 Email，我們會寄一封安全登入信。登入後，電腦和手機會看到同一份資料。</p><form id="loginForm"><label>Email</label><input name="email" type="email" required autocomplete="email" placeholder="你的 Email"><button class="primary-button">寄送登入信</button></form><p class="sync-note">不需要密碼。只有受邀的家庭成員能看見私人資料與照片。</p>`;return}
+  if(!cloud.session){root.innerHTML=`<button class="detail-close" data-close-cloud>×</button><p class="eyebrow">FAMILY CLOUD</p><h2>登入並同步</h2><p>使用 Google 登入，可在手機、電腦和平板同時同步，不需要重複寄登入信。</p><button class="google-button" type="button" data-google-login><span>G</span> 使用 Google 帳號登入</button><div class="login-divider"><span>或使用 Email 登入信</span></div><form id="loginForm"><label>Email</label><input name="email" type="email" required autocomplete="email" placeholder="你的 Email"><button class="primary-button">寄送登入信</button></form><p class="sync-note">只有登入且受邀的家庭成員能看見私人資料與照片。</p>`;return}
   if(!cloud.household){root.innerHTML=`<button class="detail-close" data-close-cloud>×</button><p class="eyebrow">FIRST SETUP</p><h2>建立家庭資料庫</h2><p>第一次設定會把目前 13 筆玩具範例複製到你的私人雲端。</p><form id="familyForm"><label>家庭資料庫名稱</label><input name="name" required value="我們家的遊戲庫"><button class="primary-button">建立並開始同步</button></form><div class="cloud-actions"><button class="secondary-button" data-signout>登出</button></div>`;return}
   root.innerHTML=`<button class="detail-close" data-close-cloud>×</button><p class="eyebrow">SYNCED</p><h2>${esc(cloud.household.name)}</h2><div class="cloud-status">● 已同步 · ${esc(cloud.session.user.email)} · ${cloud.role==='owner'?'擁有者':cloud.role==='admin'?'管理員':'唯讀成員'}</div>${cloud.role==='owner'?`<form id="inviteForm"><h3>邀請家庭成員</h3><label>對方 Email</label><input name="email" type="email" required><label>權限</label><select name="role"><option value="admin">管理員（可增刪修改）</option><option value="viewer">唯讀（只能查看）</option></select><button class="primary-button">產生邀請連結</button></form><div id="inviteResult"></div>`:''}<div class="cloud-actions"><button class="secondary-button" data-refresh-cloud>立即重新同步</button><button class="secondary-button" data-signout>登出</button></div><p class="sync-note">玩具文字與照片存放於私人 Supabase 空間，未登入的人無法讀取。</p>`;
 }
@@ -92,6 +96,7 @@ window.cloudRemovePhoto=async id=>{if(!canEdit())throw new Error('read only');co
 $('cloudButton').addEventListener('click',()=>{renderCloudDialog();$('cloudDialog').showModal()});
 $('addToyButton').addEventListener('click',()=>showToyForm(null));
 document.addEventListener('click',e=>{if(e.target.closest('[data-close-cloud]'))$('cloudDialog').close();if(e.target.closest('[data-close-toy]'))$('toyDialog').close();if(e.target.closest('[data-refresh-cloud]'))loadCloudToys();if(e.target.closest('[data-signout]'))db.auth.signOut();});
+document.addEventListener('click',async e=>{if(!e.target.closest('[data-google-login]'))return;try{await signInWithGoogle()}catch(error){alert(`Google 登入無法啟動：${error.message}`)}});
 document.addEventListener('submit',async e=>{try{if(e.target.id==='loginForm'){e.preventDefault();await sendMagicLink(new FormData(e.target).get('email'));e.target.innerHTML='<p class="cloud-status">登入信已寄出，請到信箱點擊連結。</p>'}if(e.target.id==='familyForm'){e.preventDefault();await createFamily(new FormData(e.target).get('name'));renderCloudDialog()}if(e.target.id==='inviteForm'){e.preventDefault();const f=new FormData(e.target),{data,error}=await db.rpc('create_household_invite',{target_household:cloud.household.id,target_email:f.get('email'),target_role:f.get('role')});if(error)throw error;const url=`${location.origin}${location.pathname}?invite=${data}`;$('inviteResult').innerHTML=`<div class="invite-result">把這個連結傳給對方：<br><a href="${url}">${url}</a><button class="secondary-button" type="button" data-copy-invite="${url}">複製連結</button></div>`}if(e.target.id==='toyForm'){e.preventDefault();await saveToy(e.target)}}catch(error){alert(`無法完成：${error.message}`)}});
 document.addEventListener('click',async e=>{const copy=e.target.closest('[data-copy-invite]');if(copy){await navigator.clipboard.writeText(copy.dataset.copyInvite);copy.textContent='已複製'}const del=e.target.closest('[data-delete-toy]');if(del)await deleteToy(del.closest('form').dataset.id)});
 document.addEventListener('click',e=>{const detail=e.target.closest('[data-detail]');if(!detail||!canEdit())return;setTimeout(()=>{const section=$('detailContent').querySelector('.photo-editor');if(section&&!section.querySelector('.toy-admin-actions'))section.insertAdjacentHTML('afterend',`<div class="toy-admin-actions"><button type="button" data-edit-current="${detail.dataset.detail}">修改資料</button></div>`)},0)});
