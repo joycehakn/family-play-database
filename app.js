@@ -14,6 +14,23 @@ let items = [
   {id:'toysub',name:'Toysub 租借玩具',en:'rental toy rotation',category:'Toysub',age:[6,72],skills:['新鮮感','輪替管理','多元探索'],play:'這週只留下 2–3 件租借玩具，觀察孩子反覆選哪一件。',zh:['你想選哪一個？','玩好我們送它回家。'],eng:['Which one do you choose?','Let’s put it back.'],pair:['收納籃','既有玩具','輪替清單'],safety:'收到與歸還前依廠商指示清潔，檢查零件完整。'}
 ];
 
+const books=[
+  {title:"Where's Spot?",author:'Eric Hill',age:[12,72],themes:['躲藏','動物','空間'],line:"Where is Spot?"},
+  {title:'Moo, Baa, La La La!',author:'Sandra Boynton',age:[6,72],themes:['動物','聲音','模仿'],line:'What does the cow say?'},
+  {title:"The Very Hungry Caterpillar's Nature Walk",author:'Eric Carle',age:[12,72],themes:['自然','尋找','數數'],line:'What can you find?'},
+  {title:'Brown Bear, Brown Bear, What Do You See?',author:'Bill Martin Jr.; illustrated by Eric Carle',age:[18,72],themes:['顏色','動物','重複句型'],line:'What do you see?'},
+  {title:'The Very Hungry Caterpillar',author:'Eric Carle',age:[18,72],themes:['食物','數數','變化'],line:'The caterpillar is hungry.'}
+];
+const todayModes=[
+  {key:'10',label:'10 分鐘',minutes:10},
+  {key:'15',label:'15 分鐘',minutes:15},
+  {key:'20',label:'20 分鐘',minutes:20},
+  {key:'tired',label:'媽媽今天很累',minutes:10},
+  {key:'dad',label:'爸爸陪玩',minutes:15},
+  {key:'calm',label:'低刺激',minutes:15},
+  {key:'gross',label:'大肌肉',minutes:20}
+];
+
 const categories=['全部','建構','大動作','感官','扮演','認知','音樂','書本','Toysub'];
 const week=['一','二','三','四','五','六','日'];
 const ageStages=[
@@ -37,7 +54,7 @@ const agePlayPlans={
   tunnel:['在出口呼喚與躲貓貓，依孩子動作能力短距離探索。','放玩具在出口，鼓勵爬過去拿再帶回來。','加入前進、停下、倒退或送貨任務。','組合成障礙賽，自己規劃路線並制定安全規則。'],
   toysub:['每次只呈現一件適齡且可清潔、不可吞嚥的租借玩具。','一次保留 2 件，觀察孩子是否重複選擇和如何操作。','每週輪替 2–3 件，記錄功能玩法、配對與假裝遊戲。','讓孩子參與挑選、整理與歸還，說明最喜歡的玩法。']
 };
-let state={age:Number(localStorage.getItem('fpd-age'))||16,category:'全部',query:'',day:(new Date().getDay()+6)%7,seed:Number(localStorage.getItem('fpd-seed'))||0};
+let state={age:Number(localStorage.getItem('fpd-age'))||16,category:'全部',query:'',day:(new Date().getDay()+6)%7,seed:Number(localStorage.getItem('fpd-seed'))||0,todayMode:localStorage.getItem('fpd-today-mode')||'15'};
 const $=id=>document.getElementById(id);
 const ageFit=item=>state.age>=item.age[0]&&state.age<=item.age[1];
 const rating=item=>ageFit(item)?'適合現在':state.age<item.age[0]?`${item.age[0]} 個月後`:'可進階玩';
@@ -55,8 +72,12 @@ async function compressPhoto(file){const url=URL.createObjectURL(file);const ima
 
 function renderAge(){ $('ageLabel').textContent=`${state.age} 個月`; $('ageRange').value=state.age; $('ageOutput').textContent=`${state.age} 個月`; }
 function getAvailable(){return items.filter(ageFit)}
+function getPlayable(){return items.filter(item=>ageFit(item)&&item.type!=='book'&&item.category!=='書本')}
 function pick(offset=0){const list=getAvailable();return list[(new Date().getDate()+state.seed+offset)%list.length]}
-function renderToday(){const item=pick(0);$('todayCard').innerHTML=`<span class="mini">TODAY'S LITTLE IDEA · 10–15 MIN</span><h3>${item.name}</h3><p>${item.play}</p><button type="button" data-detail="${item.id}">看看怎麼玩 →</button>`}
+function todayItem(mode){let list=getPlayable();if(mode.key==='gross')list=list.filter(x=>x.category==='大動作');if(mode.key==='calm')list=list.filter(x=>['感官','認知','建構'].includes(x.category));if(mode.key==='dad')list=list.filter(x=>['建構','大動作','扮演'].includes(x.category));if(mode.key==='tired')list=list.filter(x=>!['大動作'].includes(x.category));if(!list.length)list=getPlayable();return list[(new Date().getDate()+state.seed+todayModes.indexOf(mode))%list.length]}
+function todayBook(item){const list=books.filter(book=>state.age>=book.age[0]&&state.age<=book.age[1]);const matched=list.find(book=>book.themes.some(theme=>[item.category,...item.skills].join(' ').includes(theme)));return matched||list[(new Date().getDate()+state.seed)%list.length]||books[0]}
+function todayFlow(item,mode){const core=mode.key==='tired'?`坐著陪孩子重複「${item.play}」；讓孩子主導，你只描述。`:mode.key==='dad'?`先示範一次，再讓孩子帶爸爸完成「${item.play}」。`:mode.key==='calm'?`降低聲音與速度，慢慢進行「${item.play}」。`:mode.key==='gross'?`清出安全空間，把「${item.play}」做成來回挑戰。`:item.play;if(mode.minutes===10)return[{time:'1 分',text:'把材料放到地墊上，只留今天要玩的。'},{time:'6 分',text:core},{time:'2 分',text:'重複孩子最喜歡的動作一次。'},{time:'1 分',text:'一起把物品放回籃子。'}];if(mode.minutes===15)return[{time:'2 分',text:'準備材料，讓孩子從兩樣中選一樣。'},{time:'8 分',text:core},{time:'3 分',text:'換一個方向、顏色或角色再玩一次。'},{time:'2 分',text:'邊說名稱邊一起收回原位。'}];return[{time:'3 分',text:'暖身與選擇材料，先跟著孩子探索。'},{time:'10 分',text:core},{time:'4 分',text:'加入繪本或配對玩具延伸一輪。'},{time:'3 分',text:'分類收拾，最後擊掌說完成。'}]}
+function renderToday(){const mode=todayModes.find(x=>x.key===state.todayMode)||todayModes[1],item=todayItem(mode),book=todayBook(item),flow=todayFlow(item,mode),english=ensureFivePrompts(item).eng.slice(0,mode.minutes===20?5:3),materials=[item.name,...item.pair.slice(0,2)],goal=item.skills.slice(0,2).join('・')||'共同注意・親子互動';$('todayCard').innerHTML=`<div class="today-head"><div><span class="mini">TODAY'S ACTIVITY PACK · ${state.age} 個月</span><h3>${item.name}</h3></div><strong>${mode.minutes}<small>分鐘</small></strong></div><div class="today-modes" aria-label="今日活動模式">${todayModes.map(x=>`<button type="button" class="${x.key===mode.key?'active':''}" data-today-mode="${x.key}" aria-pressed="${x.key===mode.key}">${x.label}</button>`).join('')}</div><div class="today-summary"><div><span>發展目標</span><p>${goal}</p></div><div><span>準備物品</span><p>${materials.join('、')}</p></div></div><section class="today-flow"><h4>${mode.minutes} 分鐘流程</h4>${flow.map((step,i)=>`<div><b>0${i+1}</b><time>${step.time}</time><p>${step.text}</p></div>`).join('')}</section><div class="today-lower"><section><h4>今天說這幾句</h4><ul>${english.map(line=>`<li>${line}</li>`).join('')}</ul></section><section class="today-book"><span>今日繪本</span><h4>${book.title}</h4><p>${book.author}</p><small>${book.line}</small></section></div><div class="today-clean"><span>收拾方式</span><p>給孩子一個固定籃子，先收一件示範，再說「換你放回去」。完成後把籃子送回原位。</p></div><button class="today-detail" type="button" data-detail="${item.id}">查看玩具完整玩法 →</button>`}
 function renderDays(){$('dayTabs').innerHTML=week.map((d,i)=>`<button class="day-tab ${state.day===i?'active':''}" role="tab" aria-selected="${state.day===i}" data-day="${i}">${d}<span class="sr-only">曜日</span></button>`).join('')}
 function planForDay(day){const weekend=day>4;const count=weekend?4:3;return Array.from({length:count},(_,i)=>pick(day*2+i+1))}
 function renderPlan(){const weekend=state.day>4;const list=planForDay(state.day);$('planCard').innerHTML=`<div class="plan-time"><strong>${weekend?'30':'15'}</strong><span>分鐘 · ${weekend?'週末慢慢玩':'平日晚間'}</span></div><div class="plan-items">${list.map((x,i)=>`<div class="plan-item"><span class="number">0${i+1}</span><p>${x.name}</p><small>${x.play}</small></div>`).join('')}</div>`}
@@ -75,6 +96,7 @@ $('searchInput').addEventListener('input',e=>{state.query=e.target.value;renderC
 $('filters').addEventListener('click',e=>{if(!e.target.dataset.category)return;state.category=e.target.dataset.category;renderFilters();renderCards()});
 $('dayTabs').addEventListener('click',e=>{if(e.target.dataset.day===undefined)return;state.day=Number(e.target.dataset.day);renderDays();renderPlan()});
 $('refreshPlan').addEventListener('click',()=>{state.seed++;localStorage.setItem('fpd-seed',state.seed);renderToday();renderPlan()});
+document.addEventListener('click',e=>{const mode=e.target.closest('[data-today-mode]');if(!mode)return;state.todayMode=mode.dataset.todayMode;localStorage.setItem('fpd-today-mode',state.todayMode);renderToday()});
 $('clearSearch').addEventListener('click',()=>{state.query='';state.category='全部';$('searchInput').value='';renderFilters();renderCards()});
 document.addEventListener('click',e=>{const target=e.target.closest('[data-detail]');if(target)showDetail(target.dataset.detail);if(e.target.closest('.detail-close'))$('detailDialog').close()});
 document.addEventListener('change',async e=>{if(e.target.id!=='photoInput'||!e.target.files[0])return;const input=e.target;input.disabled=true;try{const blob=await compressPhoto(input.files[0]);if(window.cloudUploadPhoto){await window.cloudUploadPhoto(input.dataset.photoId,blob);await loadDetailPhoto(input.dataset.photoId);if(window.cloudIdentifyToy){const status=document.createElement('p');status.className='ai-working';status.textContent='✦ AI 正在辨識照片並準備資料草稿…';input.closest('.photo-actions').append(status);await window.cloudIdentifyToy(input.dataset.photoId,state.age);status.remove()}}else{await savePhoto(input.dataset.photoId,blob);await loadDetailPhoto(input.dataset.photoId)}renderCards()}catch(error){alert(`照片已處理，但 AI 或雲端服務無法完成：${error.message||'請稍後再試'}`)}finally{input.disabled=false}});
