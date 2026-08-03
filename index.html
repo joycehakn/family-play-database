@@ -17,9 +17,9 @@
       <span class="brand-mark" aria-hidden="true">●</span>
       <span>小日子遊戲庫</span>
     </a>
-    <button class="age-button" id="ageButton" type="button" aria-haspopup="dialog">
+    <div class="top-actions"><button class="cloud-button" id="cloudButton" type="button">☁ 雲端</button><button class="age-button" id="ageButton" type="button" aria-haspopup="dialog">
       <span>寶寶月齡</span><strong id="ageLabel">16 個月</strong>
-    </button>
+    </button></div>
   </header>
 
   <main id="top">
@@ -42,7 +42,7 @@
     <section class="library wrap" id="library">
       <div class="section-heading library-title">
         <div><p class="eyebrow">PLAY LIBRARY</p><h2>家裡的遊戲靈感</h2></div>
-        <span class="result-count" id="resultCount"></span>
+        <div class="library-actions"><span class="result-count" id="resultCount"></span><button class="add-toy-button" id="addToyButton" type="button" hidden>＋ 新增</button></div>
       </div>
       <label class="search-box">
         <span aria-hidden="true">⌕</span>
@@ -81,6 +81,10 @@
   </dialog>
 
   <dialog id="detailDialog"><article class="detail-card" id="detailContent"></article></dialog>
-  <script src="app.js?v=3"></script>
+  <dialog id="cloudDialog"><article class="dialog-card cloud-card" id="cloudContent"></article></dialog>
+  <dialog id="toyDialog"><article class="dialog-card toy-form-card" id="toyFormContent"></article></dialog>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="app.js?v=4"></script>
+  <script src="cloud.js?v=4"></script>
 </body>
 </html>
