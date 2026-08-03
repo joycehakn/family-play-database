@@ -5,8 +5,8 @@ const starterItems=items.map(item=>({...item,agePlans:agePlayPlans[item.id]}));
 let cloud={session:null,household:null,role:null,members:[]};
 const esc=value=>String(value??'').replace(/[&<>'"]/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[char]));
 const split=value=>String(value||'').split(/[,，\n]/).map(x=>x.trim()).filter(Boolean);
-const toApp=row=>({id:row.id,name:row.name,en:row.english_name,category:row.category,age:[row.min_age,row.max_age],skills:row.skills||[],play:row.play_idea,zh:row.zh_prompts||[],eng:row.en_prompts||[],pair:row.pairings||[],safety:row.safety_note,agePlans:row.age_plans||[],photoPath:row.photo_path,type:row.item_type||(row.category==='書本'?'book':'toy'),book:row.book_details||{},cloud:true,slug:row.slug});
-const toRow=(item,householdId,userId)=>({household_id:householdId,slug:item.slug||item.id,name:item.name,english_name:item.en||'',category:item.category||'其他',min_age:item.age?.[0]||6,max_age:item.age?.[1]||72,skills:item.skills||[],play_idea:item.play||'',zh_prompts:item.zh||[],en_prompts:item.eng||[],pairings:item.pair||[],safety_note:item.safety||'',age_plans:item.agePlans||agePlayPlans[item.id]||[],item_type:item.type||'toy',book_details:item.book||{},created_by:userId,updated_by:userId});
+const toApp=row=>({id:row.id,name:row.name,en:row.english_name,category:row.category,age:[row.min_age,row.max_age],skills:row.skills||[],play:row.play_idea,zh:row.zh_prompts||[],eng:row.en_prompts||[],pair:row.pairings||[],safety:row.safety_note,agePlans:row.age_plans||[],photoPath:row.photo_path,type:row.item_type||(row.category==='書本'?'book':'toy'),book:row.book_details||{},relatedBookIds:row.book_details?.relatedBookIds||[],cloud:true,slug:row.slug});
+const toRow=(item,householdId,userId)=>({household_id:householdId,slug:item.slug||item.id,name:item.name,english_name:item.en||'',category:item.category||'其他',min_age:item.age?.[0]||6,max_age:item.age?.[1]||72,skills:item.skills||[],play_idea:item.play||'',zh_prompts:item.zh||[],en_prompts:item.eng||[],pairings:item.pair||[],safety_note:item.safety||'',age_plans:item.agePlans||agePlayPlans[item.id]||[],item_type:item.type||'toy',book_details:{...(item.book||{}),...(item.type!=='book'&&item.relatedBookIds?.length?{relatedBookIds:item.relatedBookIds}:{})},created_by:userId,updated_by:userId});
 const canEdit=()=>['owner','admin'].includes(cloud.role);
 
 function updateCloudChrome(){
@@ -36,6 +36,17 @@ async function loadHousehold(){
   if(!data?.length){cloud.household=null;cloud.role=null;updateCloudChrome();return}
   cloud.household=data[0].households;cloud.role=data[0].role;
   await loadCloudToys();
+  if(canEdit()&&await syncRecognizedBooks())await loadCloudToys();
+}
+
+async function syncRecognizedBooks(){
+  const sources=(window.RECOGNIZED_BOOKS||[]).map(recognizedToItem),existingBySlug=new Map(items.map(item=>[item.slug||item.id,item]));
+  const inserts=[],updates=[];
+  for(const incoming of sources){const existing=existingBySlug.get(incoming.slug);if(!existing){inserts.push(toRow(incoming,cloud.household.id,cloud.session.user.id));continue}const merged=fillMissing(existing,incoming);if(JSON.stringify(merged)!==JSON.stringify(existing)){const row=toRow(merged,cloud.household.id,cloud.session.user.id);delete row.created_by;updates.push({id:existing.id,row:{...row,updated_at:new Date().toISOString()}})}}
+  if(inserts.length){const {error}=await db.from('toys').insert(inserts);if(error)throw error}
+  for(const update of updates){const {error}=await db.from('toys').update(update.row).eq('id',update.id);if(error)throw error}
+  if(inserts.length||updates.length)localStorage.setItem('fpd-cloud-books-import-version',window.RECOGNIZED_BOOKS_VERSION||'recognized-books-v1');
+  return !!(inserts.length||updates.length);
 }
 
 async function loadCloudToys(){
@@ -80,7 +91,7 @@ function showToyForm(item,options={}){
   const isEdit=!!item;
   const type=item?.type||options.type||'toy',isBook=type==='book',book=item?.book||{};
   const common=`<div class="prompt-pair"><label>最小月齡<input name="minAge" type="number" min="0" max="216" value="${item?.age?.[0]??6}"></label><label>最大月齡<input name="maxAge" type="number" min="0" max="216" value="${item?.age?.[1]??72}"></label></div><label>可搭配玩具（逗號分隔）</label><input name="pair" value="${esc(item?.pair?.join('，'))}"><label>可用英文句型（每行或逗號分隔）</label><textarea name="eng" rows="5">${esc(item?.eng?.join('\n'))}</textarea>`;
-  const bookFields=`<label>語言</label><select name="language">${['中文','英文','中英雙語','其他'].map(x=>`<option ${book.language===x?'selected':''}>${x}</option>`).join('')}</select><label>主題（逗號分隔）</label><input name="topics" value="${esc((book.topics||[]).join('，'))}">${common}<label>共讀方式</label><textarea name="readingMethod" rows="4">${esc(book.readingMethod)}</textarea><label>孩子目前興趣</label><textarea name="currentInterest" rows="3">${esc(book.currentInterest)}</textarea><label class="check-label"><input name="kidsRead" type="checkbox" ${book.kidsRead?'checked':''}> KidsRead 點讀書</label>`;
+  const bookFields=`<label>語言</label><select name="language">${['中文','英文','中英對照','英文／中英對照','中英雙語','其他'].map(x=>`<option ${book.language===x?'selected':''}>${x}</option>`).join('')}</select><label>主題（逗號分隔）</label><input name="topics" value="${esc((book.topics||[]).join('，'))}">${common}<label>共讀方式</label><textarea name="readingMethod" rows="4">${esc(book.readingMethod)}</textarea><label>孩子目前興趣</label><textarea name="currentInterest" rows="3">${esc(book.currentInterest)}</textarea><label class="check-label"><input name="kidsRead" type="checkbox" ${book.kidsRead?'checked':''}> KidsRead 點讀書</label>`;
   const toyFields=`<label>分類</label><select name="category">${[...categories.filter(x=>!['全部','書本'].includes(x)),'其他'].map(x=>`<option ${item?.category===x?'selected':''}>${x}</option>`).join('')}</select>${common}<label>發展能力（逗號分隔）</label><input name="skills" value="${esc(item?.skills?.join('，'))}"><label>玩法簡介</label><textarea name="play" rows="3">${esc(item?.play)}</textarea><label>中文陪玩句（每行或逗號分隔）</label><textarea name="zh" rows="5">${esc(item?.zh?.join('\n'))}</textarea><label>安全提醒</label><textarea name="safety" rows="3">${esc(item?.safety)}</textarea>`;
   $('toyFormContent').innerHTML=`<button class="detail-close" data-close-toy>×</button><p class="eyebrow">${isBook?'BOOK LIBRARY':options.aiDraft?'AI DRAFT':isEdit?'EDIT ITEM':'NEW ITEM'}</p><h2>${isBook?(isEdit?'修改書籍':'新增一本書'):options.aiDraft?'確認 AI 辨識結果':isEdit?'修改玩具':'新增玩具'}</h2>${options.aiDraft?`<div class="ai-draft-note"><strong>照片辨識已完成</strong><span>請檢查資料；按下儲存後才會更新資料庫。</span></div>`:''}<form id="toyForm" data-id="${isEdit?item.id:''}" data-type="${type}"><label>${isBook?'書名':'中文名稱'}</label><input name="name" required value="${esc(item?.name)}"><label>${isBook?'英文書名（選填）':'英文名稱'}</label><input name="en" value="${esc(item?.en)}">${isBook?bookFields:toyFields}<button class="primary-button">儲存並同步</button>${isEdit?'<button class="danger-button" type="button" data-delete-toy>從資料庫移除</button>':''}</form>`;
   $('toyDialog').showModal();
@@ -89,7 +100,7 @@ function showToyForm(item,options={}){
 async function saveToy(form){
   const f=new FormData(form),existing=items.find(x=>x.id===form.dataset.id);
   const isBook=form.dataset.type==='book';
-  const item={...existing,type:isBook?'book':'toy',name:f.get('name').trim(),en:f.get('en').trim(),category:isBook?'書本':f.get('category'),age:[Number(f.get('minAge')),Number(f.get('maxAge'))],skills:isBook?['共讀']:split(f.get('skills')),play:isBook?f.get('readingMethod').trim():f.get('play').trim(),zh:isBook?[]:split(f.get('zh')),eng:split(f.get('eng')),pair:split(f.get('pair')),safety:isBook?'共讀時留意書頁破損與尖銳邊緣。':f.get('safety').trim(),book:isBook?{language:f.get('language'),topics:split(f.get('topics')),readingMethod:f.get('readingMethod').trim(),currentInterest:f.get('currentInterest').trim(),kidsRead:f.get('kidsRead')==='on'}:{},slug:existing?.slug||`${isBook?'book':'item'}-${Date.now()}`,agePlans:existing?agePlayPlans[existing.id]:['','','','']};
+  const item={...existing,type:isBook?'book':'toy',name:f.get('name').trim(),en:f.get('en').trim(),category:isBook?'書本':f.get('category'),age:[Number(f.get('minAge')),Number(f.get('maxAge'))],skills:isBook?['共讀']:split(f.get('skills')),play:isBook?f.get('readingMethod').trim():f.get('play').trim(),zh:isBook?(existing?.zh||[]):split(f.get('zh')),eng:split(f.get('eng')),pair:split(f.get('pair')),safety:isBook?'共讀時留意書頁破損與尖銳邊緣。':f.get('safety').trim(),book:isBook?{...(existing?.book||{}),language:f.get('language'),topics:split(f.get('topics')),readingPromptsEn:split(f.get('eng')),relatedToyIds:split(f.get('pair')),readingMethod:f.get('readingMethod').trim(),currentInterest:f.get('currentInterest').trim(),kidsRead:f.get('kidsRead')==='on'}:{},slug:existing?.slug||`${isBook?'book':'item'}-${Date.now()}`,agePlans:existing?agePlayPlans[existing.id]:['','','','']};
   const row=toRow(item,cloud.household.id,cloud.session.user.id);
   let error;if(existing){delete row.created_by;({error}=await db.from('toys').update({...row,updated_at:new Date().toISOString()}).eq('id',existing.id))}else({error}=await db.from('toys').insert(row));
   if(error)throw error;await loadCloudToys();$('toyDialog').close();

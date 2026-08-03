@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=11">
+  <link rel="stylesheet" href="styles.css?v=12">
 </head>
 <body>
   <header class="topbar">
@@ -42,12 +42,15 @@
     <section class="library wrap" id="library">
       <div class="section-heading library-title">
         <div><p class="eyebrow">PLAY LIBRARY</p><h2>家裡的遊戲靈感</h2></div>
-        <div class="library-actions"><span class="result-count" id="resultCount"></span><button class="add-toy-button book-button" id="addBookButton" type="button" hidden>＋ 新增書籍</button><button class="add-toy-button" id="addToyButton" type="button" hidden>＋ 新增玩具</button></div>
+        <div class="library-actions"><span class="result-count" id="resultCount"></span><button class="cloud-button" id="exportBackup" type="button">匯出備份</button><label class="cloud-button backup-import">匯入備份<input id="importBackup" type="file" accept="application/json"></label><button class="add-toy-button book-button" id="addBookButton" type="button" hidden>＋ 新增書籍</button><button class="add-toy-button" id="addToyButton" type="button" hidden>＋ 新增玩具</button></div>
       </div>
       <label class="search-box">
         <span aria-hidden="true">⌕</span>
         <input id="searchInput" type="search" placeholder="搜尋玩具、書名、主題或英文…" autocomplete="off">
       </label>
+      <div class="library-view" id="libraryView" aria-label="資料類型">
+        <button type="button" data-view="toys">玩具</button><button type="button" data-view="books">繪本</button><button type="button" data-view="all">全部</button>
+      </div>
       <div class="filters" id="filters" aria-label="分類篩選"></div>
       <div class="card-grid" id="cardGrid"></div>
       <div class="empty-state" id="emptyState" hidden>
@@ -84,7 +87,8 @@
   <dialog id="cloudDialog"><article class="dialog-card cloud-card" id="cloudContent"></article></dialog>
   <dialog id="toyDialog"><article class="dialog-card toy-form-card" id="toyFormContent"></article></dialog>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="app.js?v=11"></script>
-  <script src="cloud.js?v=10"></script>
+  <script src="recognized-books.js?v=1"></script>
+  <script src="app.js?v=12"></script>
+  <script src="cloud.js?v=12"></script>
 </body>
 </html>
