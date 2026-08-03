@@ -13,6 +13,19 @@
 - 平日 15 分鐘、週末 30 分鐘的每週規劃
 - 月齡與輪替選擇只保存在使用者瀏覽器
 - 純靜態 HTML、CSS、JavaScript，無建置步驟，可直接部署到 GitHub Pages
+- 上傳照片後由後端 AI 辨識名稱、簡介、月齡玩法與安全提醒，先顯示草稿供管理員確認
+- 依右上角寶寶月齡產生 10 組中英文陪玩句，並可按按鈕繼續擴充
+
+## 啟用 AI（Supabase Edge Function）
+
+AI 金鑰只設定在 Supabase，不可放進 GitHub 或瀏覽器程式：
+
+```sh
+supabase secrets set OPENAI_API_KEY=你的金鑰
+supabase functions deploy ai-toy-assistant
+```
+
+也可用 `OPENAI_MODEL` secret 指定模型；未設定時使用 `gpt-4.1-mini`。部署後，已登入的家庭成員可產生月齡句子，擁有者與管理員可在照片上傳後取得可編輯的 AI 草稿。
 
 ## 本機預覽
 

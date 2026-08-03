@@ -5,7 +5,7 @@ const starterItems=items.map(item=>({...item,agePlans:agePlayPlans[item.id]}));
 let cloud={session:null,household:null,role:null,members:[]};
 const esc=value=>String(value??'').replace(/[&<>'"]/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[char]));
 const split=value=>String(value||'').split(/[,，\n]/).map(x=>x.trim()).filter(Boolean);
-const toApp=row=>({id:row.id,name:row.name,en:row.english_name,category:row.category,age:[row.min_age,row.max_age],skills:row.skills||[],play:row.play_idea,zh:row.zh_prompts||[],eng:row.en_prompts||[],pair:row.pairings||[],safety:row.safety_note,photoPath:row.photo_path,cloud:true,slug:row.slug});
+const toApp=row=>({id:row.id,name:row.name,en:row.english_name,category:row.category,age:[row.min_age,row.max_age],skills:row.skills||[],play:row.play_idea,zh:row.zh_prompts||[],eng:row.en_prompts||[],pair:row.pairings||[],safety:row.safety_note,agePlans:row.age_plans||[],photoPath:row.photo_path,cloud:true,slug:row.slug});
 const toRow=(item,householdId,userId)=>({household_id:householdId,slug:item.slug||item.id,name:item.name,english_name:item.en||'',category:item.category||'其他',min_age:item.age?.[0]||6,max_age:item.age?.[1]||72,skills:item.skills||[],play_idea:item.play||'',zh_prompts:item.zh||[],en_prompts:item.eng||[],pairings:item.pair||[],safety_note:item.safety||'',age_plans:item.agePlans||agePlayPlans[item.id]||[],created_by:userId,updated_by:userId});
 const canEdit=()=>['owner','admin'].includes(cloud.role);
 
@@ -74,10 +74,10 @@ function renderCloudDialog(){
   root.innerHTML=`<button class="detail-close" data-close-cloud>×</button><p class="eyebrow">SYNCED</p><h2>${esc(cloud.household.name)}</h2><div class="cloud-status">● 已同步 · ${esc(cloud.session.user.email)} · ${cloud.role==='owner'?'擁有者':cloud.role==='admin'?'管理員':'唯讀成員'}</div>${cloud.role==='owner'?`<form id="inviteForm"><h3>邀請家庭成員</h3><label>對方 Email</label><input name="email" type="email" required><label>權限</label><select name="role"><option value="admin">管理員（可增刪修改）</option><option value="viewer">唯讀（只能查看）</option></select><button class="primary-button">產生邀請連結</button></form><div id="inviteResult"></div>`:''}<div class="cloud-actions"><button class="secondary-button" data-refresh-cloud>立即重新同步</button><button class="secondary-button" data-signout>登出</button></div><p class="sync-note">玩具文字與照片存放於私人 Supabase 空間，未登入的人無法讀取。</p>`;
 }
 
-function showToyForm(item){
+function showToyForm(item,options={}){
   if(!canEdit())return;
   const isEdit=!!item;
-  $('toyFormContent').innerHTML=`<button class="detail-close" data-close-toy>×</button><p class="eyebrow">${isEdit?'EDIT ITEM':'NEW ITEM'}</p><h2>${isEdit?'修改玩具':'新增玩具或書本'}</h2><form id="toyForm" data-id="${isEdit?item.id:''}"><label>中文名稱</label><input name="name" required value="${esc(item?.name)}"><label>英文名稱</label><input name="en" value="${esc(item?.en)}"><label>分類</label><select name="category">${[...categories.filter(x=>x!=='全部'),'其他'].map(x=>`<option ${item?.category===x?'selected':''}>${x}</option>`).join('')}</select><div class="prompt-pair"><label>最小月齡<input name="minAge" type="number" min="0" max="216" value="${item?.age?.[0]??6}"></label><label>最大月齡<input name="maxAge" type="number" min="0" max="216" value="${item?.age?.[1]??72}"></label></div><label>發展能力（逗號分隔）</label><input name="skills" value="${esc(item?.skills?.join('，'))}"><label>今日玩法</label><textarea name="play" rows="3">${esc(item?.play)}</textarea><label>中文陪玩句（逗號分隔）</label><input name="zh" value="${esc(item?.zh?.join('，'))}"><label>English prompts（逗號分隔）</label><input name="eng" value="${esc(item?.eng?.join('，'))}"><label>搭配玩具（逗號分隔）</label><input name="pair" value="${esc(item?.pair?.join('，'))}"><label>安全提醒</label><textarea name="safety" rows="3">${esc(item?.safety)}</textarea><button class="primary-button">儲存並同步</button>${isEdit?'<button class="danger-button" type="button" data-delete-toy>從資料庫移除</button>':''}</form>`;
+  $('toyFormContent').innerHTML=`<button class="detail-close" data-close-toy>×</button><p class="eyebrow">${options.aiDraft?'AI DRAFT':isEdit?'EDIT ITEM':'NEW ITEM'}</p><h2>${options.aiDraft?'確認 AI 辨識結果':isEdit?'修改玩具':'新增玩具或書本'}</h2>${options.aiDraft?`<div class="ai-draft-note"><strong>照片辨識已完成</strong><span>請檢查名稱、年齡與安全資訊；按下儲存後才會更新資料庫。</span>${options.note?`<small>${esc(options.note)}</small>`:''}</div>`:''}<form id="toyForm" data-id="${isEdit?item.id:''}"><label>中文名稱</label><input name="name" required value="${esc(item?.name)}"><label>英文名稱</label><input name="en" value="${esc(item?.en)}"><label>分類</label><select name="category">${[...categories.filter(x=>x!=='全部'),'其他'].map(x=>`<option ${item?.category===x?'selected':''}>${x}</option>`).join('')}</select><div class="prompt-pair"><label>最小月齡<input name="minAge" type="number" min="0" max="216" value="${item?.age?.[0]??6}"></label><label>最大月齡<input name="maxAge" type="number" min="0" max="216" value="${item?.age?.[1]??72}"></label></div><label>發展能力（逗號分隔）</label><input name="skills" value="${esc(item?.skills?.join('，'))}"><label>玩法簡介</label><textarea name="play" rows="3">${esc(item?.play)}</textarea><label>中文陪玩句（每行或逗號分隔）</label><textarea name="zh" rows="6">${esc(item?.zh?.join('\n'))}</textarea><label>English prompts（每行或逗號分隔）</label><textarea name="eng" rows="6">${esc(item?.eng?.join('\n'))}</textarea><label>搭配玩具（逗號分隔）</label><input name="pair" value="${esc(item?.pair?.join('，'))}"><label>安全提醒</label><textarea name="safety" rows="3">${esc(item?.safety)}</textarea><button class="primary-button">${options.aiDraft?'確認並儲存同步':'儲存並同步'}</button>${isEdit?'<button class="danger-button" type="button" data-delete-toy>從資料庫移除</button>':''}</form>`;
   $('toyDialog').showModal();
 }
 
@@ -93,6 +93,22 @@ async function deleteToy(id){if(!confirm('要把這個項目從家庭資料庫�
 
 window.cloudPhotoUrl=async item=>{if(!cloud.household||!item.photoPath)return null;const {data}=await db.storage.from('toy-photos').createSignedUrl(item.photoPath,3600);return data?.signedUrl||null};
 window.cloudUploadPhoto=async(id,blob)=>{if(!canEdit())throw new Error('read only');const item=items.find(x=>x.id===id),path=`${cloud.household.id}/${id}/photo.jpg`;const {error}=await db.storage.from('toy-photos').upload(path,blob,{contentType:'image/jpeg',upsert:true});if(error)throw error;const {error:updateError}=await db.from('toys').update({photo_path:path,updated_by:cloud.session.user.id,updated_at:new Date().toISOString()}).eq('id',id);if(updateError)throw updateError;item.photoPath=path};
+async function invokeToyAI(action,payload){
+  if(!cloud.session||!cloud.household)throw new Error('請先登入家庭雲端');
+  const {data,error}=await db.functions.invoke('ai-toy-assistant',{body:{action,householdId:cloud.household.id,...payload}});
+  if(error)throw new Error(error.message||'AI 服務暫時無法使用');
+  if(data?.error)throw new Error(data.error);
+  return data;
+}
+window.cloudIdentifyToy=async(id,ageMonths)=>{
+  if(!canEdit())throw new Error('只有管理員可以更新玩具資料');
+  const item=items.find(x=>x.id===id);if(!item?.photoPath)throw new Error('找不到剛上傳的照片');
+  const draft=await invokeToyAI('identify',{photoPath:item.photoPath,ageMonths});
+  const merged={...item,name:draft.name||item.name,en:draft.english_name||item.en,category:draft.category||item.category,age:[draft.min_age??item.age[0],draft.max_age??item.age[1]],skills:draft.skills||item.skills,play:draft.play_idea||draft.description||item.play,zh:draft.zh_prompts||item.zh,eng:draft.en_prompts||item.eng,pair:draft.pairings||item.pair,safety:draft.safety_note||item.safety,agePlans:draft.age_plans||item.agePlans};
+  showToyForm(merged,{aiDraft:true,note:draft.needs_clarification||''});
+};
+window.cloudGeneratePrompts=async(item,ageMonths)=>invokeToyAI('prompts',{toy:{name:item.name,english_name:item.en,category:item.category,skills:item.skills,play_idea:item.play,safety_note:item.safety},ageMonths});
+window.cloudSavePrompts=async(id,zh,eng)=>{if(!canEdit())return;const {error}=await db.from('toys').update({zh_prompts:zh,en_prompts:eng,updated_by:cloud.session.user.id,updated_at:new Date().toISOString()}).eq('id',id);if(error)throw error;const item=items.find(x=>x.id===id);if(item){item.zh=zh;item.eng=eng}};
 window.cloudRemovePhoto=async id=>{if(!canEdit())throw new Error('read only');const item=items.find(x=>x.id===id);if(item?.photoPath)await db.storage.from('toy-photos').remove([item.photoPath]);await db.from('toys').update({photo_path:null,updated_by:cloud.session.user.id}).eq('id',id);if(item)item.photoPath=null};
 
 $('cloudButton').addEventListener('click',()=>{renderCloudDialog();$('cloudDialog').showModal()});
