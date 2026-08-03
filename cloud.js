@@ -21,7 +21,9 @@ async function initializeCloud(){
   const {data:{session}}=await db.auth.getSession();
   cloud.session=session;
   if(session) await loadHousehold();
-  const invite=new URLSearchParams(location.search).get('invite');
+  const urlInvite=new URLSearchParams(location.search).get('invite');
+  if(urlInvite)localStorage.setItem('fpd-pending-invite',urlInvite);
+  const invite=urlInvite||localStorage.getItem('fpd-pending-invite');
   if(invite&&session) await acceptInvite(invite);
   db.auth.onAuthStateChange(async(_event,next)=>{cloud.session=next;if(next)await loadHousehold();else{cloud.household=null;cloud.role=null;items=starterItems.map(x=>({...x}));renderAll()}updateCloudChrome()});
   updateCloudChrome();
@@ -62,7 +64,7 @@ async function signInWithGoogle(){
 
 async function acceptInvite(token){
   const {error}=await db.rpc('accept_household_invite',{invite_token:token});if(error){alert('邀請連結無效、已過期，或登入信箱與受邀信箱不同。');return}
-  history.replaceState({},'',location.pathname);await loadHousehold();alert('已加入家庭遊戲庫，資料會自動同步。');
+  localStorage.removeItem('fpd-pending-invite');history.replaceState({},'',location.pathname);await loadHousehold();alert('已加入家庭遊戲庫，資料會自動同步。');
 }
 
 function renderCloudDialog(){
