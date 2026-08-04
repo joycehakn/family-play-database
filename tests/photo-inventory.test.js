@@ -29,4 +29,6 @@ assert.ok(t.calculateDuplicateScore(mag,items[7]).score<.75);
 const generic={entityType:'toy',possibleTitle:'木積木',brand:'',productModel:'',category:'建構',visibleText:[]};
 assert.ok(t.calculateDuplicateScore(generic,{type:'toy',name:'Wooden blocks',brand:'Some Brand',productModel:'WB-1',category:'建構'}).score<.75);
 const first=t.deduplicateDetectedItems([{...mag,photoId:'a'},{...mag,photoId:'b'}]);assert.equal(first.length,1);
-console.log('photo inventory tests: 10 passed');
+assert.match(source,/data-merge-selected/);
+assert.match(source,/photoPath:record\.candidate\.cloudPath/);
+console.log('photo inventory tests: 12 passed');
