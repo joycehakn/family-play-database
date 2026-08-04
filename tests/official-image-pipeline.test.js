@@ -26,4 +26,7 @@ const again=context.batchAcceptHighOfficialImages();
 assert.equal(again,2);
 assert.equal(added.length,2);
 assert.equal(context.findOfficialMediaCandidates({...toyroyal,model:'7035-T'}).length,0);
+assets['tomica-panorama-case'][0].isPrimary=false;
+assert.equal(context.repairAcceptedOfficialPrimaries(),1);
+assert.equal(assets['tomica-panorama-case'][0].isPrimary,true);
 console.log('official image pipeline tests: passed');
