@@ -42,3 +42,11 @@
   .play-card .photo-thumb img{width:100%;height:100%;object-fit:contain}
   .play-card.book-card .photo-thumb,.play-card .photo-thumb.book-cover{aspect-ratio:3/4;max-height:360px}
 }
+
+/* Keep mobile card media inside a predictable frame. The image is positioned
+   independently so earlier grid and intrinsic-size rules cannot shrink it. */
+@media(max-width:520px){
+  .play-card .photo-thumb.has-photo{position:relative;display:block;overflow:hidden;min-height:0}
+  .play-card .photo-thumb.has-photo>img{position:absolute;inset:0;display:block;width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;margin:0!important;object-fit:contain;object-position:center;background:#f1eee7}
+  .play-card .photo-thumb .media-source-badge{left:8px;right:auto;bottom:8px;width:auto;height:auto;min-width:0;max-width:calc(100% - 16px);padding:.3rem .55rem;border-radius:999px;display:block;line-height:1.2}
+}
