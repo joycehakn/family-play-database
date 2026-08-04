@@ -22,6 +22,8 @@ const identifySchema={
   },
   required:['name','english_name','description','category','min_age','max_age','skills','play_idea','zh_prompts','en_prompts','pairings','safety_note','age_plans','confidence','needs_clarification']
 }
+const inventoryItemSchema={type:'object',additionalProperties:false,properties:{temporaryId:{type:'string'},entityType:{type:'string',enum:['book','toy','unknown']},visibleTitle:{type:'string'},possibleTitle:{type:'string'},brand:{type:'string'},author:{type:'string'},series:{type:'string'},productModel:{type:'string'},language:{type:'string'},category:{type:'string'},visibleText:{type:'array',items:{type:'string'},maxItems:12},visualDescription:{type:'string'},boundingBox:{type:'object',additionalProperties:false,properties:{x:{type:'number',minimum:0,maximum:1},y:{type:'number',minimum:0,maximum:1},width:{type:'number',minimum:0,maximum:1},height:{type:'number',minimum:0,maximum:1}},required:['x','y','width','height']},recognitionConfidence:{type:'number',minimum:0,maximum:1},notes:{type:'string'},requiresCloserPhoto:{type:'boolean'}},required:['temporaryId','entityType','visibleTitle','possibleTitle','brand','author','series','productModel','language','category','visibleText','visualDescription','boundingBox','recognitionConfidence','notes','requiresCloserPhoto']}
+const inventorySchema={type:'object',additionalProperties:false,properties:{photoId:{type:'string'},sceneType:{type:'string',enum:['bookshelf','toy-shelf','single-item','mixed']},privacyWarnings:{type:'array',items:{type:'string'},maxItems:8},detectedItems:{type:'array',items:inventoryItemSchema,maxItems:40}},required:['photoId','sceneType','privacyWarnings','detectedItems']}
 
 function toBase64(bytes:Uint8Array){
   let binary=''
@@ -46,21 +48,27 @@ Deno.serve(async req=>{
     const {action,householdId,ageMonths}=body
     const {data:member}=await admin.from('household_members').select('role').eq('household_id',householdId).eq('user_id',user.id).maybeSingle()
     if(!member)return json({error:'你不是這個家庭資料庫的成員'},403)
-    if(action==='identify'&&!['owner','admin'].includes(member.role))return json({error:'只有管理員可以辨識並修改資料'},403)
+    if(['identify','inventory'].includes(action)&&!['owner','admin'].includes(member.role))return json({error:'只有管理員可以辨識並修改資料'},403)
 
     let instructions=''
     let parts:any[]=[]
     let schema:any
-    if(action==='identify'){
+    if(action==='identify'||action==='inventory'){
       if(!body.photoPath?.startsWith(`${householdId}/`))return json({error:'照片路徑不正確'},400)
       const {data:signed,error:signedError}=await admin.storage.from('toy-photos').createSignedUrl(body.photoPath,120)
       if(signedError||!signed?.signedUrl)throw signedError||new Error('無法讀取照片')
       const photoResponse=await fetch(signed.signedUrl)
       if(!photoResponse.ok)throw new Error('無法下載照片')
       const photoBytes=new Uint8Array(await photoResponse.arrayBuffer())
-      instructions=`你是謹慎的幼兒玩具資料整理助手。辨識照片中的主要玩具、童書或育兒用品，使用繁體中文。寶寶目前 ${Number(ageMonths)||16} 個月。若無法確認品牌或型號，使用一般品名，絕不可猜測品牌。提供適齡玩法與正確、簡短、自然、可直接對孩子說的中英文句子；中英文陣列須逐項對應，各 5 句。英文難度需適合家長對 ${Number(ageMonths)||16} 個月幼兒說。安全提醒必須保守，並提醒依產品標示及成人陪同。age_plans 依序對應 6–11、12–17、18–35、36–72 個月。description 與 play_idea 都要精簡。照片證據不足時在 needs_clarification 說明要使用者確認什麼。`
-      parts=[{text:'請分析這張照片並建立可供家長確認的資料草稿。'},{inlineData:{mimeType:photoResponse.headers.get('content-type')||'image/jpeg',data:toBase64(photoBytes)}}]
-      schema=identifySchema
+      if(action==='inventory'){
+        instructions=`你是嚴格的家庭書籍與玩具照片盤點助手。使用繁體中文，只根據照片清楚可見的證據辨識每一件商品。可以處理書櫃、玩具櫃、混合場景或單品近照。禁止猜 ISBN、看不清楚的作者、出版社、品牌或型號；不確定時留空並降低 recognitionConfidence。不得把人、家具、收納箱當成商品。同一照片中的同一物品只回傳一次。boundingBox 使用 0 到 1 的相對座標。若書脊、封面、品牌或型號不夠清楚，requiresCloserPhoto 設為 true。若可能看見人臉、姓名、地址、帳單、證件、信件或 QR code，只在 privacyWarnings 提醒，不要把這些資訊抄入 visibleText，也不得建立人物資料。photoId 必須原樣回傳。`
+        parts=[{text:`photoId: ${body.photoId}\n請輸出嚴格 JSON 的盤點候選，不要加入說明文字。`},{inlineData:{mimeType:photoResponse.headers.get('content-type')||'image/jpeg',data:toBase64(photoBytes)}}]
+        schema=inventorySchema
+      }else{
+        instructions=`你是謹慎的幼兒玩具資料整理助手。辨識照片中的主要玩具、童書或育兒用品，使用繁體中文。寶寶目前 ${Number(ageMonths)||16} 個月。若無法確認品牌或型號，使用一般品名，絕不可猜測品牌。提供適齡玩法與正確、簡短、自然、可直接對孩子說的中英文句子；中英文陣列須逐項對應，各 5 句。英文難度需適合家長對 ${Number(ageMonths)||16} 個月幼兒說。安全提醒必須保守，並提醒依產品標示及成人陪同。age_plans 依序對應 6–11、12–17、18–35、36–72 個月。description 與 play_idea 都要精簡。照片證據不足時在 needs_clarification 說明要使用者確認什麼。`
+        parts=[{text:'請分析這張照片並建立可供家長確認的資料草稿。'},{inlineData:{mimeType:photoResponse.headers.get('content-type')||'image/jpeg',data:toBase64(photoBytes)}}]
+        schema=identifySchema
+      }
     }else if(action==='prompts'){
       const toy=body.toy||{}
       instructions=`你是親子共玩語言助手。寶寶目前 ${Number(ageMonths)||16} 個月。針對指定玩具產生剛好 5 組全新的中英文陪玩短句。兩個陣列必須逐項互為自然對應翻譯。句子要短、口語、正向，適合家長直接說；包含描述動作、選擇、輪流、空間或感官詞彙，但不測驗、不施壓，也不提出不符合月齡或不安全的玩法。使用繁體中文。`
