@@ -27,11 +27,24 @@ assert.equal(allToys.find(item=>item.id==='blocks').needsConfirmation,true);
 assert.equal(allToys.find(item=>item.id==='blocks').photos[0].path,'family/blocks/photo.jpg');
 assert.equal(allToys.find(item=>item.id==='magformers').series,'');
 assert.equal(context.homeInventory.books.length,1);
+assert.equal(context.INVENTORY_METADATA_VERSION,2);
+const v2Ids=['toyroyal-flex-plus-7034-t','new-wis-nature-drawing-roll','tomica-panorama-case','plarail-animal-transport','disney-dream-railway-electrical-bridge','new-wis-m43884'];
+assert.equal(allToys.filter(item=>v2Ids.includes(item.id)).length,6);
+assert.equal(allToys.find(item=>item.id==='toyroyal-flex-plus-7034-t').model,'7034-T');
+assert.equal(allToys.find(item=>item.id==='toyroyal-flex-plus-7034-t').age_min,18);
+assert.equal(allToys.find(item=>item.id==='new-wis-m43884').verified_by_user,true);
+assert.equal(allToys.find(item=>item.id==='plarail-animal-transport').confidence,'MEDIUM');
+assert.equal(allToys.find(item=>item.id==='disney-dream-railway-electrical-bridge').needsConfirmation,true);
 for(const toy of allToys){
   assert.ok(Array.isArray(toy.relatedToyIds));
   assert.ok(Array.isArray(toy.relatedBookIds));
   assert.equal(Object.hasOwn(toy,'productName'),true);
   assert.equal(Object.hasOwn(toy,'purchasePrice'),true);
   assert.equal(Object.hasOwn(toy.storage,'room'),true);
+  for(const field of ['official_name','manufacturer','subcategory','tags','abilities','play_types','english_keywords','age_min','age_max','confidence','verified_by_user','source','cover_image_url','official_image_url','box_photo_url','purchase_price','purchase_date','purchase_source','condition','storage_location','rotation_group','currently_available','notes','manual_url','official_url'])assert.equal(Object.hasOwn(toy,field),true,`${toy.id} missing ${field}`);
 }
+const firstCount=allToys.length;
+context.migrateHomeInventory(context.items);
+assert.equal(context.homeInventory.toys.length+context.homeInventory.rentalToys.length,firstCount);
+assert.deepEqual(Array.from(context.getInventoryRecognitionImages({box_photo_url:'box',official_image_url:'official',cover_image_url:'cover'})),['box','official','cover']);
 console.log('home inventory tests: passed');
