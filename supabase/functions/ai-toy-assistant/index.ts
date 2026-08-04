@@ -62,7 +62,7 @@ Deno.serve(async req=>{
       const photoBytes=new Uint8Array(await photoResponse.arrayBuffer())
       if(action==='inventory'){
         instructions=`你是嚴格的家庭書籍與玩具照片盤點助手。使用繁體中文，只根據照片清楚可見的證據辨識每一件商品。可以處理書櫃、玩具櫃、混合場景或單品近照。禁止猜 ISBN、看不清楚的作者、出版社、品牌或型號；不確定時留空並降低 recognitionConfidence。不得把人、家具、收納箱當成商品。同一照片中的同一物品只回傳一次。boundingBox 使用 0 到 1 的相對座標。若書脊、封面、品牌或型號不夠清楚，requiresCloserPhoto 設為 true。若可能看見人臉、姓名、地址、帳單、證件、信件或 QR code，只在 privacyWarnings 提醒，不要把這些資訊抄入 visibleText，也不得建立人物資料。photoId 必須原樣回傳。`
-        parts=[{text:`photoId: ${body.photoId}\n請輸出嚴格 JSON 的盤點候選，不要加入說明文字。`},{inlineData:{mimeType:photoResponse.headers.get('content-type')||'image/jpeg',data:toBase64(photoBytes)}}]
+        parts=[{text:`photoId: ${body.photoId}\n請只輸出 JSON，格式為 {"photoId":"","sceneType":"single-item","privacyWarnings":[],"detectedItems":[{"temporaryId":"","entityType":"toy","visibleTitle":"","possibleTitle":"","brand":"","author":"","series":"","productModel":"","language":"","category":"","visibleText":[],"visualDescription":"","boundingBox":{"x":0,"y":0,"width":1,"height":1},"recognitionConfidence":0.8,"notes":"","requiresCloserPhoto":false}]} 。sceneType 只能是 bookshelf、toy-shelf、single-item、mixed；entityType 只能是 book、toy、unknown。`},{inlineData:{mimeType:photoResponse.headers.get('content-type')||'image/jpeg',data:toBase64(photoBytes)}}]
         schema=inventorySchema
       }else{
         instructions=`你是謹慎的幼兒玩具資料整理助手。辨識照片中的主要玩具、童書或育兒用品，使用繁體中文。寶寶目前 ${Number(ageMonths)||16} 個月。若無法確認品牌或型號，使用一般品名，絕不可猜測品牌。提供適齡玩法與正確、簡短、自然、可直接對孩子說的中英文句子；中英文陣列須逐項對應，各 5 句。英文難度需適合家長對 ${Number(ageMonths)||16} 個月幼兒說。安全提醒必須保守，並提醒依產品標示及成人陪同。age_plans 依序對應 6–11、12–17、18–35、36–72 個月。description 與 play_idea 都要精簡。照片證據不足時在 needs_clarification 說明要使用者確認什麼。`
@@ -80,7 +80,11 @@ Deno.serve(async req=>{
     if(!apiKey)return json({error:'免費 AI 尚未完成啟用，請管理員設定 Gemini 金鑰'},503)
     const configuredModel=Deno.env.get('GEMINI_MODEL')
     const models=configuredModel?[configuredModel]:['gemini-3.5-flash','gemini-2.5-flash-lite-preview-09-2025']
-    const requestBody=JSON.stringify({systemInstruction:{parts:[{text:instructions}]},contents:[{role:'user',parts}],generationConfig:{responseMimeType:'application/json',responseJsonSchema:schema,temperature:.3}})
+    // Gemini may reject large, deeply nested structured-output schemas. Inventory
+    // uses JSON mode plus server-side normalization; smaller actions keep strict schemas.
+    const generationConfig:any={responseMimeType:'application/json',temperature:.3}
+    if(action!=='inventory')generationConfig.responseJsonSchema=schema
+    const requestBody=JSON.stringify({systemInstruction:{parts:[{text:instructions}]},contents:[{role:'user',parts}],generationConfig})
     let response:Response|undefined
     let result:any
     for(const model of models){
@@ -96,6 +100,28 @@ Deno.serve(async req=>{
     }
     const text=(result.candidates?.[0]?.content?.parts||[]).map((part:any)=>part.text||'').join('')
     if(!text)throw new Error('AI 沒有回傳內容')
-    return json(JSON.parse(text))
+    const parsed=JSON.parse(text)
+    if(action==='inventory'){
+      const clamp=(value:unknown,fallback=0)=>Math.max(0,Math.min(1,Number.isFinite(Number(value))?Number(value):fallback))
+      const allowedScene=['bookshelf','toy-shelf','single-item','mixed']
+      const allowedEntity=['book','toy','unknown']
+      const detectedItems=Array.isArray(parsed?.detectedItems)?parsed.detectedItems.slice(0,40).map((item:any,index:number)=>{
+        const box=item?.boundingBox||{}
+        return {
+          temporaryId:String(item?.temporaryId||`item-${index+1}`),
+          entityType:allowedEntity.includes(item?.entityType)?item.entityType:'unknown',
+          visibleTitle:String(item?.visibleTitle||''),possibleTitle:String(item?.possibleTitle||''),
+          brand:String(item?.brand||''),author:String(item?.author||''),series:String(item?.series||''),
+          productModel:String(item?.productModel||''),language:String(item?.language||''),category:String(item?.category||''),
+          visibleText:Array.isArray(item?.visibleText)?item.visibleText.slice(0,12).map(String):[],
+          visualDescription:String(item?.visualDescription||''),
+          boundingBox:{x:clamp(box.x),y:clamp(box.y),width:clamp(box.width,1),height:clamp(box.height,1)},
+          recognitionConfidence:clamp(item?.recognitionConfidence),notes:String(item?.notes||''),
+          requiresCloserPhoto:Boolean(item?.requiresCloserPhoto)
+        }
+      }):[]
+      return json({photoId:String(parsed?.photoId||body.photoId||''),sceneType:allowedScene.includes(parsed?.sceneType)?parsed.sceneType:'single-item',privacyWarnings:Array.isArray(parsed?.privacyWarnings)?parsed.privacyWarnings.slice(0,8).map(String):[],detectedItems})
+    }
+    return json(parsed)
   }catch(error){console.error(error);return json({error:error instanceof Error?error.message:'服務暫時無法使用'},500)}
 })
