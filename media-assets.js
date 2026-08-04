@@ -1,5 +1,5 @@
 (function(){
-const VERSION=1,KEY='fpd-media-assets-v1';
+const VERSION=2,KEY='fpd-media-assets-v1';
 const ASSET_TYPES=['official_product_image','official_box_image','official_detail_image','user_product_photo','user_box_photo','listing_image','purchase_screenshot','receipt','manual_pdf','assembly_guide','instruction_video','user_video','child_playing_video','other'];
 const SOURCE_TYPES=['manufacturer','publisher','official_brand','official_distributor','official_retailer','retailer','marketplace_listing','user_upload','purchase_platform','unknown'];
 const PRIMARY_TYPES=['official_product_image','official_box_image','user_product_photo','user_box_photo','listing_image'];
