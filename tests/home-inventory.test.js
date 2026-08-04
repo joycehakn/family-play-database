@@ -27,7 +27,7 @@ assert.equal(allToys.find(item=>item.id==='blocks').needsConfirmation,true);
 assert.equal(allToys.find(item=>item.id==='blocks').photos[0].path,'family/blocks/photo.jpg');
 assert.equal(allToys.find(item=>item.id==='magformers').series,'');
 assert.equal(context.homeInventory.books.length,1);
-assert.equal(context.INVENTORY_METADATA_VERSION,2);
+assert.equal(context.INVENTORY_METADATA_VERSION,3);
 const v2Ids=['toyroyal-flex-plus-7034-t','new-wis-nature-drawing-roll','tomica-panorama-case','plarail-animal-transport','disney-dream-railway-electrical-bridge','new-wis-m43884'];
 assert.equal(allToys.filter(item=>v2Ids.includes(item.id)).length,6);
 assert.equal(allToys.find(item=>item.id==='toyroyal-flex-plus-7034-t').model,'7034-T');
@@ -35,16 +35,22 @@ assert.equal(allToys.find(item=>item.id==='toyroyal-flex-plus-7034-t').age_min,1
 assert.equal(allToys.find(item=>item.id==='new-wis-m43884').verified_by_user,true);
 assert.equal(allToys.find(item=>item.id==='plarail-animal-transport').confidence,'MEDIUM');
 assert.equal(allToys.find(item=>item.id==='disney-dream-railway-electrical-bridge').needsConfirmation,true);
+const v3Ids=['ed-inter-sound-blocks','handiroom-childrens-play-house-50-balls','swimava-p2-g1-s1'];
+assert.equal(allToys.filter(item=>v3Ids.includes(item.id)).length,3);
+assert.equal(allToys.find(item=>item.id==='ed-inter-sound-blocks').brand,'Ed.Inter');
+assert.equal(allToys.find(item=>item.id==='handiroom-childrens-play-house-50-balls').model,'50 balls');
+assert.equal(allToys.find(item=>item.id==='swimava-p2-g1-s1').model,'P2+G1+S1');
 for(const toy of allToys){
   assert.ok(Array.isArray(toy.relatedToyIds));
   assert.ok(Array.isArray(toy.relatedBookIds));
   assert.equal(Object.hasOwn(toy,'productName'),true);
   assert.equal(Object.hasOwn(toy,'purchasePrice'),true);
   assert.equal(Object.hasOwn(toy.storage,'room'),true);
-  for(const field of ['official_name','manufacturer','subcategory','tags','abilities','play_types','english_keywords','age_min','age_max','confidence','verified_by_user','source','cover_image_url','official_image_url','box_photo_url','purchase_price','purchase_date','purchase_source','condition','storage_location','rotation_group','currently_available','notes','manual_url','official_url'])assert.equal(Object.hasOwn(toy,field),true,`${toy.id} missing ${field}`);
+  for(const field of ['official_name','manufacturer','subcategory','tags','abilities','play_types','english_keywords','age_min','age_max','confidence','verified_by_user','source','cover_image_url','official_image_url','box_photo_url','purchase_proof_url','purchase_price','purchase_currency','purchase_date','purchase_source','purchase_order_no','purchase_note','warranty_expire','condition','storage_location','rotation_group','currently_available','notes','manual_url','official_url'])assert.equal(Object.hasOwn(toy,field),true,`${toy.id} missing ${field}`);
+  for(const field of ['official_image_url','cover_image_url','box_photo_url','purchase_proof_url'])assert.equal(Array.isArray(toy[field]),true,`${toy.id} ${field} must be an array`);
 }
 const firstCount=allToys.length;
 context.migrateHomeInventory(context.items);
 assert.equal(context.homeInventory.toys.length+context.homeInventory.rentalToys.length,firstCount);
-assert.deepEqual(Array.from(context.getInventoryRecognitionImages({box_photo_url:'box',official_image_url:'official',cover_image_url:'cover'})),['box','official','cover']);
+assert.deepEqual(Array.from(context.getInventoryRecognitionImages({box_photo_url:['box-1','box-2'],purchase_proof_url:['proof'],official_image_url:['official'],cover_image_url:['cover']})),['box-1','box-2','proof','official','cover']);
 console.log('home inventory tests: passed');
