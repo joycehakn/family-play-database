@@ -20,6 +20,7 @@ assert.equal(scan.needsPhoto,1);
 const accepted=context.batchAcceptHighOfficialImages();
 assert.equal(accepted,2);
 assert.equal(added.every(asset=>asset.assetType==='official_product_image'&&asset.verified&&asset.hotlinked&&asset.usageScope==='reference_only'),true);
+assert.equal(added.every(asset=>asset.isPrimary),true);
 assert.equal((assets['user-photo-item']||[]).find(asset=>asset.id==='user-primary').isPrimary,true);
 const again=context.batchAcceptHighOfficialImages();
 assert.equal(again,2);
