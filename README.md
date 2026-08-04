@@ -43,3 +43,14 @@ Repository 設定為由 `main` branch 根目錄部署後，網站位址為：
 本專案提供親子共玩整理工具，不替代兒科、職能治療或玩具製造商的個別安全建議。請依孩子發展、吞嚥習慣與產品標示全程陪伴。
 
 年齡玩法架構參考 CDC `Learn the Signs. Act Early.` 的發展里程碑與活動建議；玩具安全提醒參考美國 CPSC 玩具及小零件指引。里程碑是觀察與陪玩靈感，不是發展診斷或標準化篩檢。
+# Media Assets System（Phase A＋B）
+
+媒體已從玩具／書籍欄位拆成獨立 `mediaAssets` Collection。舊的 `image.remoteUrl`、`photoPath`、盒裝照、賣場圖、購買證明與說明書會以可重複執行的 migration 匯入，不刪除舊欄位。
+
+- 主圖預設順序：已驗證官方商品圖 → 已驗證官方盒裝圖 → 家庭實拍 → 家庭盒裝照 → 賣家圖片。
+- 使用者手動設定的主圖優先；也可偏好家庭照片。
+- 家庭照片、盒裝照、購買截圖與收據預設私人，雲端檔案使用 `family-media-private` private bucket 與 signed URL。
+- 詳情頁可分組查看來源、上傳、指定主圖與刪除；備份會包含媒體 metadata，但不把雲端原始檔嵌入 JSON。
+- Phase C 的官方圖片自動搜尋與下載尚未實作。
+
+部署 Supabase 前執行：`supabase db push --linked`。這會建立 `media_assets`、RLS 與私人 Storage policies。

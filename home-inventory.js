@@ -1,8 +1,8 @@
 (function(){
-const VERSION=4;
-const KEY='fpd-home-inventory-v4';
-const LEGACY_KEYS=['fpd-home-inventory-v3','fpd-home-inventory-v2','fpd-home-inventory-v1'];
-const COLLECTIONS=['toys','books','rentalToys','storageLocations','playRecords','purchases','milestones'];
+const VERSION=5;
+const KEY='fpd-home-inventory-v5';
+const LEGACY_KEYS=['fpd-home-inventory-v4','fpd-home-inventory-v3','fpd-home-inventory-v2','fpd-home-inventory-v1'];
+const COLLECTIONS=['toys','books','rentalToys','storageLocations','playRecords','purchases','milestones','mediaAssets'];
 const clone=value=>structuredClone(value);
 const blank=value=>value==null||value===''||(Array.isArray(value)&&!value.length)||(value&&typeof value==='object'&&!Array.isArray(value)&&!Object.keys(value).length);
 const mergeMissing=(current,defaults)=>{const out={...(current||{})};Object.entries(defaults||{}).forEach(([key,value])=>{if(blank(out[key]))out[key]=clone(value);else if(value&&typeof value==='object'&&!Array.isArray(value)&&out[key]&&typeof out[key]==='object')out[key]=mergeMissing(out[key],value)});return out};
@@ -38,12 +38,12 @@ function normalizeToy(item={}){
     relatedToyIds:array(item.relatedToyIds),relatedBookIds:array(item.relatedBookIds),pair_with:array(item.pair_with).length?array(item.pair_with):array(item.relatedToyIds),recommended_books:array(item.recommended_books),photos:photoList(item),image:clone(item.image||{}),needsConfirmation:item.needsConfirmation??!item.verified_by_user,
     recognitionConfidence:confidence.toLowerCase(),cloudId:item.cloudId||item.id,slug:id,type:'toy',name:productName,en:item.en||'',play:item.play||'',zh:array(item.zh),eng:array(item.eng),pair:[],safety:item.safety||'',agePlans:array(item.agePlans),
     basic_info:clone(item.basic_info||{}),purchase:clone(item.purchase||{}),development:clone(item.development||{}),age_best:item.age_best??item.development?.age_best??null,english_topics:array(item.english_topics),montessori_area:item.montessori_area||'',rotation_recommendation:item.rotation_recommendation||item.rotation?.recommendation||'',play_stage:item.play_stage||'',listing_image_urls:urlArray(item.listing_image_urls),activity_examples:array(item.activity_examples),development_goals:array(item.development_goals),
-    photoPath:item.photoPath||'',imageCandidates:clone(item.imageCandidates||[]),brandCandidates:clone(item.brandCandidates||[]),visualFingerprint:clone(item.visualFingerprint||{}),inventory:clone(item.inventory||{}),sourcePhotoIds:array(item.sourcePhotoIds),createdBy:item.createdBy||'',cloud:!!item.cloud,toyMetadataVersion:item.toyMetadataVersion||window.TOY_METADATA_VERSION||1,
+    photoPath:item.photoPath||'',mediaAssetIds:array(item.mediaAssetIds),imageCandidates:clone(item.imageCandidates||[]),brandCandidates:clone(item.brandCandidates||[]),visualFingerprint:clone(item.visualFingerprint||{}),inventory:clone(item.inventory||{}),sourcePhotoIds:array(item.sourcePhotoIds),createdBy:item.createdBy||'',cloud:!!item.cloud,toyMetadataVersion:item.toyMetadataVersion||window.TOY_METADATA_VERSION||1,
     book:{...clone(persisted),cover_image_url:urlArray(item.cover_image_url||persisted.cover_image_url),official_image_url:urlArray(item.official_image_url||persisted.official_image_url),box_photo_url:urlArray(item.box_photo_url||persisted.box_photo_url),purchase_proof_url:urlArray(item.purchase_proof_url||persisted.purchase_proof_url),purchase_currency:item.purchase_currency||persisted.purchase_currency||'',purchase_order_no:item.purchase_order_no||persisted.purchase_order_no||'',purchase_note:item.purchase_note||persisted.purchase_note||'',warranty_expire:item.warranty_expire||persisted.warranty_expire||''}
   };
 }
 
-function normalizeBook(item={}){const id=canonicalId(item);return{...clone(item),id,assetId:id,slug:id,cloudId:item.cloudId||item.id,type:'book',photos:photoList(item)}}
+function normalizeBook(item={}){const id=canonicalId(item);return{...clone(item),id,assetId:id,slug:id,cloudId:item.cloudId||item.id,type:'book',photos:photoList(item),mediaAssetIds:array(item.mediaAssetIds)}}
 
 const BASE_FORMAL=[
   {id:'muffik',brand:'MUFFIK',official_name:'MUFFIK Sensory Orthopedic Mats',model:'基礎組',category:'感官',match:['muffik']},
@@ -89,7 +89,7 @@ function applyFormalMetadata(toys,definitions){
   return list;
 }
 function formalize(toys){return applyFormalMetadata(applyFormalMetadata(applyFormalMetadata(applyFormalMetadata(toys,BASE_FORMAL),METADATA_V2),METADATA_V3),window.INVENTORY_METADATA_V4||[])}
-function emptyInventory(){return{version:VERSION,toys:[],books:[],rentalToys:[],storageLocations:[],playRecords:[],purchases:[],milestones:[]}}
+function emptyInventory(){return{version:VERSION,toys:[],books:[],rentalToys:[],storageLocations:[],playRecords:[],purchases:[],milestones:[],mediaAssets:[]}}
 function read(){for(const key of [KEY,...LEGACY_KEYS])try{const value=JSON.parse(localStorage.getItem(key)||'null');if(value)return value}catch{}return null}
 function derive(inventory){const assets=[...inventory.toys,...inventory.rentalToys],locations=new Map((inventory.storageLocations||[]).map(x=>[x.id,x]));for(const asset of assets){const room=asset.storage_location||asset.storage?.room;if(!room)continue;const id=`room-${lower(room)}`,current=locations.get(id)||{id,room,containers:[]};if(asset.storage.container&&!current.containers.includes(asset.storage.container))current.containers.push(asset.storage.container);locations.set(id,current)}inventory.storageLocations=[...locations.values()];const recordIds=new Set((inventory.playRecords||[]).map(x=>x.id));for(const asset of assets)if(asset.rotation.lastPlayedAt&&asset.rotation.playCount){const id=`legacy-${asset.id}`;if(!recordIds.has(id))inventory.playRecords.push({id,toyId:asset.id,playedAt:asset.rotation.lastPlayedAt,count:asset.rotation.playCount,interestLevel:asset.rotation.interestLevel||0,notes:asset.rotation.notes||''})}return inventory}
 function mergeCollection(saved,incoming){const map=new Map((incoming||[]).map(x=>[x.id,x]));for(const entry of saved||[])map.set(entry.id,mergeMissing(entry,map.get(entry.id)||{}));return[...map.values()]}
@@ -99,6 +99,7 @@ function upsertHomeAsset(item){const asset=normalizeToy(item),collection=asset.o
 function addPlayRecord(item,record){const toyId=canonicalId(item),entry={id:record.id||`play-${Date.now()}`,toyId,playedAt:record.playedAt||new Date().toISOString(),count:record.count||1,interestLevel:record.interestLevel||0,notes:record.notes||''};window.homeInventory.playRecords.push(entry);localStorage.setItem(KEY,JSON.stringify(window.homeInventory));return entry}
 function restoreHomeInventory(value){if(!value||typeof value!=='object')return false;const inventory=emptyInventory();for(const name of COLLECTIONS)inventory[name]=Array.isArray(value[name])?clone(value[name]):[];window.homeInventory=derive(inventory);localStorage.setItem(KEY,JSON.stringify(window.homeInventory));window.items=project(window.homeInventory);try{items=window.items}catch{}return true}
 function recognitionImages(item){return[...urlArray(item.box_photo_url),...urlArray(item.purchase_proof_url),...urlArray(item.official_image_url),...urlArray(item.cover_image_url)]}
-window.HOME_INVENTORY_VERSION=VERSION;window.INVENTORY_METADATA_VERSION=4;window.HOME_INVENTORY_COLLECTIONS=COLLECTIONS;window.INVENTORY_METADATA_V2=METADATA_V2;window.INVENTORY_METADATA_V3=METADATA_V3;window.migrateHomeInventory=migrateHomeInventory;window.upsertHomeAsset=upsertHomeAsset;window.addHomePlayRecord=addPlayRecord;window.restoreHomeInventory=restoreHomeInventory;window.projectHomeInventory=project;window.getInventoryRecognitionImages=recognitionImages;
+function persistHomeInventory(){if(!window.homeInventory)return null;window.homeInventory.version=VERSION;localStorage.setItem(KEY,JSON.stringify(window.homeInventory));return window.homeInventory}
+window.HOME_INVENTORY_VERSION=VERSION;window.INVENTORY_METADATA_VERSION=4;window.HOME_INVENTORY_COLLECTIONS=COLLECTIONS;window.INVENTORY_METADATA_V2=METADATA_V2;window.INVENTORY_METADATA_V3=METADATA_V3;window.migrateHomeInventory=migrateHomeInventory;window.upsertHomeAsset=upsertHomeAsset;window.addHomePlayRecord=addPlayRecord;window.restoreHomeInventory=restoreHomeInventory;window.persistHomeInventory=persistHomeInventory;window.projectHomeInventory=project;window.getInventoryRecognitionImages=recognitionImages;
 migrateHomeInventory(typeof items!=='undefined'?items:[]);if(typeof renderAll==='function')renderAll();
 })();
