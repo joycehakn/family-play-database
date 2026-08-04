@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=17">
+  <link rel="stylesheet" href="styles.css?v=18">
 </head>
 <body>
   <header class="topbar">
@@ -42,7 +42,7 @@
     <section class="library wrap" id="library">
       <div class="section-heading library-title">
         <div><p class="eyebrow">PLAY LIBRARY</p><h2>家裡的遊戲靈感</h2></div>
-        <div class="library-actions"><span class="result-count" id="resultCount"></span><button class="inventory-button" id="inventoryButton" type="button">◎ 拍照盤點</button><button class="cloud-button" id="inventoryHistoryButton" type="button">盤點紀錄</button><button class="cloud-button" id="exportBackup" type="button">匯出備份</button><label class="cloud-button backup-import">匯入備份<input id="importBackup" type="file" accept="application/json"></label><button class="add-toy-button book-button" id="addBookButton" type="button" hidden>＋ 新增書籍</button><button class="add-toy-button" id="addToyButton" type="button" hidden>＋ 新增玩具</button></div>
+        <div class="library-actions"><span class="result-count" id="resultCount"></span><button class="cloud-button" id="officialImageButton" type="button">官方圖片</button><button class="inventory-button" id="inventoryButton" type="button">◎ 拍照盤點</button><button class="cloud-button" id="inventoryHistoryButton" type="button">盤點紀錄</button><button class="cloud-button" id="exportBackup" type="button">匯出備份</button><label class="cloud-button backup-import">匯入備份<input id="importBackup" type="file" accept="application/json"></label><button class="add-toy-button book-button" id="addBookButton" type="button" hidden>＋ 新增書籍</button><button class="add-toy-button" id="addToyButton" type="button" hidden>＋ 新增玩具</button></div>
       </div>
       <label class="search-box">
         <span aria-hidden="true">⌕</span>
@@ -88,15 +88,17 @@
   <dialog id="toyDialog"><article class="dialog-card toy-form-card" id="toyFormContent"></article></dialog>
   <dialog id="inventoryDialog"><article class="inventory-dialog-card"><button class="detail-close" type="button" data-close-inventory aria-label="關閉">×</button><p class="eyebrow">PHOTO INVENTORY</p><h2>照片盤點</h2><p class="inventory-intro">可拍整個玩具櫃或書櫃。系統會先產生候選項目，確認後才會加入資料庫。</p><div class="privacy-alert"><strong>拍攝前請先看一下</strong><p>請避免拍到孩子臉部、姓名、地址、帳單、證件、QR code 或其他個人資料。照片若包含人物，不會建立人物資料。</p></div><div class="inventory-file-actions"><label class="primary-button">拍照盤點<input id="inventoryFiles" type="file" accept="image/*" capture="environment" multiple></label><label class="secondary-button">從相簿選照片<input type="file" accept="image/*" multiple onchange="document.getElementById('inventoryFiles').files=this.files;document.getElementById('inventoryFiles').dispatchEvent(new Event('change',{bubbles:true}))"></label></div><div id="inventoryUploads" class="inventory-uploads"></div><div id="inventoryProgress" class="inventory-progress" hidden><span id="inventoryProgressBar"></span></div><button class="primary-button" id="startInventory" type="button" disabled>開始辨識候選項目</button><p class="inventory-help">辨識失敗不會刪除其他結果。若書脊太小，請將封面正面朝鏡頭、避免反光並保持鏡頭平行。</p><div id="inventoryResults"></div></article></dialog>
   <dialog id="inventoryHistoryDialog"><article class="inventory-dialog-card history-card"><button class="detail-close" type="button" data-close-inventory aria-label="關閉">×</button><p class="eyebrow">INVENTORY HISTORY</p><h2>盤點紀錄</h2><div id="inventoryHistoryList" class="inventory-history-list"></div><section class="inventory-settings"><h3>照片盤點設定</h3><form id="inventorySettingsForm"><label>盤點模式<select name="mode"><option value="strict">嚴格：所有項目都需確認</option><option value="balanced">平衡：高可信度新品加入待確認</option><option value="fast">快速：高可信度重複可更新照片</option></select></label><label class="check-label"><input type="checkbox" name="webLookup"> 自動尋找網路商品資料</label><label class="check-label"><input type="checkbox" name="generatePrompts"> 自動產生陪玩句</label><label class="check-label"><input type="checkbox" name="updateStorage"> 自動更新收納位置</label><label class="check-label"><input type="checkbox" name="keepOriginals"> 保存原始照片</label><label>原始照片保留天數<input type="number" name="retentionDays" min="1" max="365" value="30"></label></form></section></article></dialog>
+  <dialog id="officialImageDialog"><article class="inventory-dialog-card official-image-card"><button class="detail-close" type="button" data-close-official-images aria-label="關閉">×</button><p class="eyebrow">OFFICIAL IMAGE PIPELINE</p><h2>官方圖片盤點</h2><p class="inventory-intro">只會接受品牌與型號／正式名稱能嚴格核對的來源。資料不足時不會套用相似商品圖。</p><div class="official-image-actions"><button class="primary-button" type="button" data-scan-official-images>掃描所有缺圖項目</button><button class="secondary-button" type="button" data-accept-high>批次接受 High 候選</button></div><div id="officialImageSummary"></div><div id="officialImageResults"></div></article></dialog>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="recognized-books.js?v=1"></script>
   <script src="image-data.js?v=1"></script>
   <script src="toy-metadata.js?v=1"></script>
   <script src="inventory-play-metadata-v4.js?v=1"></script>
-  <script src="app.js?v=17"></script>
+  <script src="app.js?v=18"></script>
   <script src="home-inventory.js?v=5"></script>
   <script src="media-assets.js?v=2"></script>
   <script src="cloud.js?v=18"></script>
   <script src="inventory.js?v=5"></script>
+  <script src="official-image-pipeline.js?v=1"></script>
 </body>
 </html>
