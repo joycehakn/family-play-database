@@ -19,7 +19,7 @@ vm.createContext(context);
 vm.runInContext(fs.readFileSync(require.resolve('../inventory-play-metadata-v4.js'),'utf8'),context);
 vm.runInContext(fs.readFileSync(require.resolve('../home-inventory.js'),'utf8'),context);
 
-const expected=['toys','books','rentalToys','storageLocations','playRecords','purchases','milestones'];
+const expected=['toys','books','rentalToys','storageLocations','playRecords','purchases','milestones','mediaAssets'];
 assert.deepEqual(Array.from(context.HOME_INVENTORY_COLLECTIONS),expected);
 const allToys=[...context.homeInventory.toys,...context.homeInventory.rentalToys];
 assert.equal(allToys.filter(item=>['muffik','magformers','train-animals','ball-pit','ball-pit-balls-100','animals','puzzle','blocks','cups','dominoes'].includes(item.id)).length,10);
