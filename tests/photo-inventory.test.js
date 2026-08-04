@@ -13,7 +13,7 @@ const items=[
   {id:'blocks',type:'toy',name:'木積木',brand:'',productModel:'',category:'建構'}
 ];
 const context={console,document,localStorage,items,structuredClone,crypto:{randomUUID:()=>Math.random().toString(36).slice(2)},window:{},indexedDB:{},URL:{createObjectURL:()=>'',revokeObjectURL(){}},state:{age:16},emptyImage:()=>({}),renderAll(){},showDetail(){},confirm:()=>true,prompt:()=>'',Image:function(){},Blob,FormData,Event,Math,Date,setTimeout,clearTimeout};
-context.window=context;vm.createContext(context);const source=fs.readFileSync('inventory.js','utf8')+'\n;globalThis.__inventoryTest={normalizeText,textSimilarity,calculateDuplicateScore,findDuplicateCandidates,deduplicateDetectedItems,classifyCandidate};';vm.runInContext(source,context);
+context.window=context;vm.createContext(context);const source=fs.readFileSync('inventory.js','utf8')+'\n;globalThis.__inventoryTest={normalizeText,textSimilarity,calculateDuplicateScore,findDuplicateCandidates,deduplicateDetectedItems,classifyCandidate,mergeInventory};';vm.runInContext(source,context);
 const t=context.__inventoryTest,candidate=(title,extra={})=>({entityType:'book',possibleTitle:title,visibleTitle:title,visibleText:[title],recognitionConfidence:.9,...extra});
 assert.equal(t.normalizeText("Let’s   Play!"),'lets play');
 assert.equal(t.normalizeText('ＬＥＴＳ　ＰＬＡＹ'),'lets play');
@@ -31,4 +31,7 @@ assert.ok(t.calculateDuplicateScore(generic,{type:'toy',name:'Wooden blocks',bra
 const first=t.deduplicateDetectedItems([{...mag,photoId:'a'},{...mag,photoId:'b'}]);assert.equal(first.length,1);
 assert.match(source,/data-merge-selected/);
 assert.match(source,/photoPath:record\.candidate\.cloudPath/);
-console.log('photo inventory tests: 12 passed');
+const restored=t.mergeInventory({pendingImports:[{id:'pending-1',decision:'merged'}],batches:[{id:'batch-1',candidates:[{id:'pending-1',decision:'pending'}]}]});
+assert.equal(restored.batches[0].candidates[0],restored.pendingImports[0]);
+assert.equal(restored.batches[0].candidates[0].decision,'merged');
+console.log('photo inventory tests: 14 passed');
